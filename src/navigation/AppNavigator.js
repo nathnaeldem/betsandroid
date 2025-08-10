@@ -3,6 +3,7 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { useAuth } from '../context/AuthContext';
+import { navigationRef } from '../context/NavigationContext';
 
 // Auth Screens
 import LoginScreen from '../screens/auth/LoginScreen';
@@ -18,6 +19,7 @@ import ProductListScreen from '../screens/ProductListScreen';
 import ProductDetailScreen from '../screens/ProductDetailScreen';
 import AddProductScreen from '../screens/AddProductScreen';
 import EditProductScreen from '../screens/EditProductScreen';
+import CarwashReportScreen from '../screens/CarwashReportScreen';
 import SalesScreen from '../screens/SalesScreen';
 import SpendingScreen from '../screens/SpendingScreen'
 import ReportsScreen from '../screens/ReportsScreen';
@@ -29,6 +31,10 @@ import CarWashSpendingScreen from '../screens/CarWashSpendingScreen'
 import BankDepositScreen from '../screens/BankDepositScreen'; // Added import statement
 import CreditRegister from '../screens/CreditRegister';
 import NewTransactionsScreen from '../screens/NewTransactionsScreen'; 
+import WorkersCreditScreen from '../screens/WorkersCreditScreen';
+import InstitutionalSpending from '../screens/InstitutionalSpending';
+import CategoryManagementScreen from '../screens/CategoryManagementScreen';
+
 const Stack = createStackNavigator();
 
 const AuthStack = () => {
@@ -59,10 +65,14 @@ const AppStack = () => {
 <Stack.Screen name="ProductSelection" component={ProductSelectionScreen} />
 <Stack.Screen name="OrderHistory" component={OrderHistoryScreen} />
 <Stack.Screen name="PayOrder" component={PayOrderScreen} />
+<Stack.Screen name="CarwashReportScreen" component={CarwashReportScreen} options={{ title: 'Car Wash Report' }} />
             <Stack.Screen name="CarWashSpendingScreen" component={CarWashSpendingScreen} options={{ title: 'Record Car Wash Spending' }} />
             <Stack.Screen name="BankDeposit" component={BankDepositScreen} options={{ title: 'Bank Deposit' }} />
+            <Stack.Screen name="InstitutionalSpending" component={InstitutionalSpending} options={{ title: 'Institutional Spending' }} />
             <Stack.Screen name="CreditRegister" component={CreditRegister} options={{ title: 'Credit Register' }} />    
             <Stack.Screen name="NewTransactions" component={NewTransactionsScreen} options={{ title: 'New Transactions' }} /> 
+            <Stack.Screen name="WorkersCredit" component={WorkersCreditScreen} options={{ title: 'Workers Credit' }} />
+            <Stack.Screen name="CategoryManagement" component={CategoryManagementScreen} options={{ title: 'Manage Categories' }} />
     </Stack.Navigator>
   );
 };
@@ -77,7 +87,7 @@ const AppNavigator = () => {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       {isAuthenticated ? <AppStack /> : <AuthStack />}
     </NavigationContainer>
   );

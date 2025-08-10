@@ -207,13 +207,15 @@ const ProductListScreen = ({ navigation }) => {
     <View style={styles.container}> 
       <View style={styles.header}> 
         <Text style={styles.screenTitle}>የምርት ዝርዝር</Text> 
-        <Button 
-          icon={<Icon name="add" size={20} color="white" />} 
-          title="አዲስ" 
-          buttonStyle={styles.addButton} 
-          titleStyle={styles.buttonText} 
-          onPress={() => navigation.navigate('AddProduct')} 
-        /> 
+        {user?.role === 'admin' && (
+          <Button 
+            icon={<Icon name="add" size={20} color="white" />} 
+            title="አዲስ" 
+            buttonStyle={styles.addButton} 
+            titleStyle={styles.buttonText} 
+            onPress={() => navigation.navigate('AddProduct')} 
+          />
+        )} 
       </View> 
 
       <View style={styles.searchContainer}> 

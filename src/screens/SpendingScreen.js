@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, Alert } from 'react-native'; // Added Alert
 import { Text, Button, Input, Overlay } from 'react-native-elements';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -38,13 +38,33 @@ const SpendingScreen = () => {
 
   // Dropdown picker state
   const [openCategoryPicker, setOpenCategoryPicker] = useState(false);
+  const [openReasonPicker, setOpenReasonPicker] = useState(false);
   const [categoryItems, setCategoryItems] = useState([
     { label: 'Purchase', value: 'purchase' },
     { label: 'Logistics', value: 'logistics' },
     { label: 'Consumption', value: 'consumption' },
+    { label: 'Institutional', value: 'institutional' },
   ]);
 
+  const institutionalReasons = [
+    { label: 'Rent', value: 'rent' },
+    { label: 'Equb', value: 'equb' },
+    { label: 'Accountant', value: 'accountant' },
+    { label: 'Salary', value: 'salary' },
+    { label: 'benzene', value: 'benzene' },
+    { label: 'VAT 15%', value: 'vat15' },
+    { label: 'Betsi Salary', value: 'betsi_salary' },
+  ];
+  const [showInstitutionalReasons, setShowInstitutionalReasons] = useState(false);
+
   const banks = ['CBE', 'Awash', 'Dashen', 'Abyssinia', 'Birhan', 'Telebirr'];
+
+  useEffect(() => {
+    setShowInstitutionalReasons(category === 'institutional');
+    if (category !== 'institutional') {
+      setReason('');
+    }
+  }, [category]);
 
   const handleSubmit = async () => {
     // Basic validation before attempting submission
@@ -182,11 +202,11 @@ const SpendingScreen = () => {
               dropDownContainerStyle={styles.dropDownContainerStyle}
               textStyle={styles.dropdownText}
               labelStyle={styles.dropdownLabel}
-              zIndex={3000}
-              zIndexInverse={1000}
               placeholderStyle={styles.dropdownPlaceholder}
               listItemLabelStyle={styles.dropdownListItemLabel}
               selectedItemLabelStyle={styles.dropdownSelectedItemLabel}
+              zIndex={3000}
+              zIndexInverse={1000}
               listMode="SCROLLVIEW"
               scrollViewProps={{
                 nestedScrollEnabled: true,
@@ -232,14 +252,41 @@ const SpendingScreen = () => {
             </View>
           )}
 
-          <Input
-            placeholder="Reason"
-            value={reason}
-            onChangeText={setReason}
-            leftIcon={<MaterialIcons name="description" size={24} color="gray" />}
-            inputContainerStyle={styles.inputContainer}
-            inputStyle={styles.inputText}
-          />
+          {showInstitutionalReasons ? (
+            <View style={styles.pickerContainer}>
+              <Text style={styles.label}>Institutional Reason</Text>
+              <DropdownPicker
+                open={openReasonPicker}
+                value={reason}
+                items={institutionalReasons}
+                setOpen={setOpenReasonPicker}
+                setValue={setReason}
+                placeholder="Select a reason"
+                containerStyle={styles.dropdownContainer}
+                style={styles.dropdownStyle}
+                dropDownContainerStyle={styles.dropDownContainerStyle}
+                textStyle={styles.dropdownText}
+                placeholderStyle={styles.dropdownPlaceholder}
+                listItemLabelStyle={styles.dropdownListItemLabel}
+                selectedItemLabelStyle={styles.dropdownSelectedItemLabel}
+                zIndex={2000}
+                zIndexInverse={2000}
+                listMode="SCROLLVIEW"
+                scrollViewProps={{
+                  nestedScrollEnabled: true,
+                }}
+              />
+            </View>
+          ) : (
+            <Input
+              placeholder="Reason"
+              value={reason}
+              onChangeText={setReason}
+              leftIcon={<MaterialIcons name="description" size={24} color="gray" />}
+              inputContainerStyle={styles.inputContainer}
+              inputStyle={styles.inputText}
+            />
+          )}
 
           <Button
             title="Record Spending"
@@ -289,6 +336,7 @@ const styles = StyleSheet.create({
   },
   inputText: {
     color: '#333',
+  
   },
   commentInputContainer: {
     minHeight: 80,

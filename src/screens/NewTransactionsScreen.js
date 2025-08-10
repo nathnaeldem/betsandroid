@@ -1,22 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { 
   View, 
-  ScrollView, 
   StyleSheet, 
   ActivityIndicator, 
   Text, 
   FlatList, 
-  Button, 
-  TextInput,
-  TouchableOpacity 
+  TextInput, 
+  TouchableOpacity, 
+  SafeAreaView,
+  Alert
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { MaterialIcons } from '@expo/vector-icons';
+import ModalSelector from 'react-native-modal-selector';
 
 const API_BASE_URL = 'https://dankula.x10.mx/';
-
-const banks = ['CBE', 'Awash', 'Dashen', 'Abyssinia', 'Birhan', 'Telebirr', 'Check'];
 
 const NewTransactionsScreen = ({ navigation }) => {
   const { user } = useAuth();
@@ -26,13 +26,32 @@ const NewTransactionsScreen = ({ navigation }) => {
   const [paidAmounts, setPaidAmounts] = useState({});
   const [paymentMethods, setPaymentMethods] = useState({});
   const [selectedBanks, setSelectedBanks] = useState({});
+  const [partialAmounts, setPartialAmounts] = useState({});
+  
+  const updatePartialAmount = (transactionId, type, amount) => {
+    setPartialAmounts(prev => ({
+      ...prev,
+      [transactionId]: {
+        ...(prev[transactionId] || {}),
+        [type]: amount
+      }
+    }));
+  };
 
+  const banks = [
+    { key: 'CBE', label: 'CBE' },
+    { key: 'Awash', label: 'Awash' },
+    { key: 'Dashen', label: 'Dashen' },
+    { key: 'Abyssinia', label: 'Abyssinia' },
+    { key: 'Birhan', label: 'Birhan' },
+    { key: 'Telebirr', label: 'Telebirr' },
+    { key: 'Check', label: 'Check' },
+  ];
   const fetchTransactions = async () => {
     setLoading(true);
     setError(null);
     try {
       const token = await AsyncStorage.getItem('token');
-      console.log('[DEBUG] Making request to:', API_BASE_URL + 'auth.php?action=getNewTransactions');
       const response = await axios.post(
         API_BASE_URL + 'auth.php',
         {},
@@ -43,14 +62,14 @@ const NewTransactionsScreen = ({ navigation }) => {
       );
 
       if (response.data.success) {
-        console.log(`[DEBUG] Received ${response.data.transactions.length} transactions`);
-        console.log('[DEBUG] Transactions:', response.data.transactions);
-        setTransactions(response.data.transactions);
+        const transactionsData = response.data.transactions;
+        setTransactions(transactionsData);
+        
         const initialMethods = {};
         const initialBanks = {};
-        response.data.transactions.forEach(t => {
-          initialMethods[t.id] = 'cash';
-          initialBanks[t.id] = 'CBE';
+        transactionsData.forEach(tx => {
+          initialMethods[tx.id] = tx.payment_method || 'cash';
+          initialBanks[tx.id] = 'CBE';
         });
         setPaymentMethods(initialMethods);
         setSelectedBanks(initialBanks);
@@ -58,7 +77,6 @@ const NewTransactionsScreen = ({ navigation }) => {
         throw new Error(response.data.message || 'Failed to fetch transactions');
       }
     } catch (err) {
-      console.error('[DEBUG] Error details:', err.response ? err.response.data : err.message);
       setError(`Failed to load transactions: ${err.message}`);
     } finally {
       setLoading(false);
@@ -92,294 +110,439 @@ const NewTransactionsScreen = ({ navigation }) => {
   };
 
   const handlePay = async (transactionId) => {
-    const paidAmount = paidAmounts[transactionId];
-    if (!paidAmount || isNaN(paidAmount) || parseFloat(paidAmount) <= 0) {
-      alert('Please enter a valid payment amount.');
-      return;
-    }
+    const paymentMethod = paymentMethods[transactionId] || 'cash';
+    let paidAmount = paidAmounts[transactionId] || '0';
+    let cashAmount = '0';
+    let bankAmount = '0';
+    let bankName = '';
 
-    const paymentMethod = paymentMethods[transactionId];
-    if (paymentMethod === 'bank' && !selectedBanks[transactionId]) {
-      alert('Please select a bank for bank payment.');
-      return;
+    if (paymentMethod === 'partial') {
+      cashAmount = partialAmounts[transactionId]?.cash || '0';
+      bankAmount = partialAmounts[transactionId]?.bank || '0';
+      bankName = selectedBanks[transactionId] || '';
+      console.log(cashAmount, bankAmount, bankName);
+      if ((!cashAmount || parseFloat(cashAmount) <= 0) && (!bankAmount || parseFloat(bankAmount) <= 0)) {
+        Alert.alert('Invalid Amount', 'Please enter valid payment amounts for either cash or bank.');
+        return;
+      }
+      
+      if (bankAmount > 0 && !bankName) {
+        Alert.alert('Bank Required', 'Please select a bank for the bank payment.');
+        return;
+      }
+      
+      paidAmount = (parseFloat(cashAmount || 0) + parseFloat(bankAmount || 0)).toString();
+    } else {
+      if (!paidAmount || isNaN(paidAmount) || parseFloat(paidAmount) <= 0) {
+        Alert.alert('Invalid Amount', 'Please enter a valid payment amount.');
+        return;
+      }
+      
+      if (paymentMethod === 'bank') {
+        bankName = selectedBanks[transactionId] || '';
+        if (!bankName) {
+          Alert.alert('Bank Required', 'Please select a bank for the payment.');
+          return;
+        }
+      }
     }
 
     try {
       const token = await AsyncStorage.getItem('token');
-      const paymentData = {
-        transaction_id: transactionId,
-        paid_amount: parseFloat(paidAmount),
-        payment_method: paymentMethod
-      };
-
-      if (paymentMethod === 'bank') {
-        paymentData.bank_name = selectedBanks[transactionId];
-      }
-
       const response = await axios.post(
         API_BASE_URL + 'auth.php?action=payTransaction',
-        paymentData,
+        {
+          transaction_id: transactionId,
+          paid_amount: parseFloat(paidAmount),
+          payment_method: paymentMethod,
+          bank_name: bankName
+        },
         {
           headers: { Authorization: `Bearer ${token}` }
         }
       );
 
       if (response.data.success) {
-        alert('Payment successful!');
+        Alert.alert('Success', 'Payment successful!');
         fetchTransactions();
       } else {
         throw new Error(response.data.message || 'Failed to process payment');
       }
     } catch (err) {
-      console.error('[DEBUG] Payment error:', err.response ? err.response.data : err.message);
-      alert(`Payment failed: ${err.message}`);
+      Alert.alert('Payment Error', `Payment failed: ${err.message}`);
     }
   };
 
-  const renderTransaction = ({ item }) => (
-    <View style={styles.transactionCard}>
-      <Text style={styles.customerName}>{item.customer_name || 'No name'}</Text>
-      <Text style={styles.date}>{formatDate(item.transaction_date)}</Text>
-      <Text style={styles.paymentMethod}>Original Payment: {item.payment_method}</Text>
-      <Text style={styles.total}>
-        Total: {formatCurrency(calculateTransactionTotal(item.items))}
-      </Text>
-      {item.unpaid_amount > 0 && (
-        <Text style={styles.unpaid}>
-          Unpaid: {formatCurrency(item.unpaid_amount)}
-        </Text>
-      )}
+  const renderTransaction = ({ item }) => {
+    const total = calculateTransactionTotal(item.items);
+    const paymentMethod = paymentMethods[item.id] || 'cash';
+    const isBankPayment = paymentMethod === 'bank';
+    const isPartialPayment = paymentMethod === 'partial';
 
-      <Text style={styles.itemsHeader}>Items:</Text>
-      {item.items.map((itemDetail, index) => (
-        <View key={index} style={styles.itemRow}>
-          <Text style={styles.itemName}>Product ID: {itemDetail.product_id}</Text>
-          <Text>Quantity: {itemDetail.quantity}</Text>
-          <Text>Unit Price: {formatCurrency(itemDetail.unit_price)}</Text>
-          <Text>Total: {formatCurrency(itemDetail.quantity * itemDetail.unit_price)}</Text>
+    return (
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.customerName}>{item.customer_name || 'Walk-in Customer'}</Text>
+          <Text style={styles.date}>{formatDate(item.transaction_date)}</Text>
         </View>
-      ))}
 
-      <TextInput
-        style={styles.paymentInput}
-        placeholder="Enter payment amount"
-        keyboardType="numeric"
-        value={paidAmounts[item.id] || ''}
-        onChangeText={text => updatePaidAmount(item.id, text)}
-      />
+        <View style={styles.cardBody}>
+          {item.items.map((detail, index) => (
+            <View key={index} style={styles.itemRow}>
+              <Text style={styles.itemName}>{`• ${detail.product_name || `Product ID: ${detail.product_id}`}`}</Text>
+              <Text style={styles.itemDetails}>{`${detail.quantity} x ${formatCurrency(detail.unit_price)}`}</Text>
+            </View>
+          ))}
+        </View>
 
-      <View style={styles.paymentMethodContainer}>
-        <Text style={styles.sectionTitle}>Payment Method:</Text>
-        <View style={styles.radioContainer}>
-          <TouchableOpacity
-            style={[
-              styles.paymentMethodButton,
-              paymentMethods[item.id] === 'cash' && styles.selectedMethod
-            ]}
-            onPress={() => updatePaymentMethod(item.id, 'cash')}
-          >
-            <Text style={paymentMethods[item.id] === 'cash' ? styles.selectedMethodText : styles.methodText}>
-              Cash
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.paymentMethodButton,
-              paymentMethods[item.id] === 'bank' && styles.selectedMethod
-            ]}
-            onPress={() => updatePaymentMethod(item.id, 'bank')}
-          >
-            <Text style={paymentMethods[item.id] === 'bank' ? styles.selectedMethodText : styles.methodText}>
-              Bank
-            </Text>
-          </TouchableOpacity>
+        <View style={styles.separator} />
+
+        <View style={styles.cardFooter}>
+          <View style={styles.totalContainer}>
+            <Text style={styles.totalLabel}>Total</Text>
+            <Text style={styles.totalAmount}>{formatCurrency(total)}</Text>
+          </View>
+          {item.unpaid_amount > 0 && (
+            <View style={styles.totalContainer}>
+              <Text style={styles.unpaidLabel}>Unpaid</Text>
+              <Text style={styles.unpaidAmount}>{formatCurrency(item.unpaid_amount)}</Text>
+            </View>
+          )}
+        </View>
+
+        <View style={styles.paymentSection}>
+          <View style={styles.paymentMethodOptions}>
+            <TouchableOpacity 
+              style={[styles.paymentMethodButton, paymentMethod === 'cash' && styles.selectedPaymentMethod]}
+              onPress={() => updatePaymentMethod(item.id, 'cash')}>
+              <MaterialIcons name="money" size={20} color={paymentMethod === 'cash' ? '#fff' : '#333'} />
+              <Text style={[styles.paymentMethodText, paymentMethod === 'cash' && styles.selectedPaymentMethodText]}>Cash</Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={[styles.paymentMethodButton, isBankPayment && styles.selectedPaymentMethod]}
+              onPress={() => updatePaymentMethod(item.id, 'bank')}>
+              <MaterialIcons name="account-balance" size={20} color={isBankPayment ? '#fff' : '#333'} />
+              <Text style={[styles.paymentMethodText, isBankPayment && styles.selectedPaymentMethodText]}>Bank</Text>
+            </TouchableOpacity>
+            {/* <TouchableOpacity 
+              style={[styles.paymentMethodButton, isPartialPayment && styles.selectedPaymentMethod]}
+              onPress={() => updatePaymentMethod(item.id, 'partial')}>
+              <MaterialIcons name="payment" size={20} color={isPartialPayment ? '#fff' : '#333'} />
+              <Text style={[styles.paymentMethodText, isPartialPayment && styles.selectedPaymentMethodText]}>Partial</Text>
+            </TouchableOpacity> */}
+          </View>
+
+          {(isBankPayment || isPartialPayment) && (
+            <View style={styles.bankSelectorContainer}>
+              <Text style={styles.bankLabel}>Bank:</Text>
+              <ModalSelector
+                data={banks}
+                initValue="Select a bank..."
+                onChange={(option) => updateSelectedBank(item.id, option.key)}
+                style={[styles.bankSelector, {flex: 1}]}
+                selectStyle={styles.bankSelectorInput}
+                selectTextStyle={styles.bankSelectorText}
+                optionTextStyle={{color: '#333'}}
+                cancelText="Cancel"
+              >
+                <TextInput
+                  style={styles.bankSelectorInput}
+                  editable={false}
+                  placeholder="Select a bank..."
+                  value={selectedBanks[item.id]}
+                />
+              </ModalSelector>
+            </View>
+          )}
+          
+          {isPartialPayment ? (
+            <View style={styles.partialPaymentContainer}>
+              <View style={styles.partialInputRow}>
+                <Text style={styles.partialLabel}>Cash:</Text>
+                <TextInput
+                  style={[styles.paymentInput, {flex: 1, marginRight: 8}]}
+                  placeholder="Cash amount"
+                  keyboardType="numeric"
+                  value={partialAmounts[item.id]?.cash || ''}
+                  onChangeText={text => updatePartialAmount(item.id, 'cash', text)}
+                />
+              </View>
+              <View style={styles.partialInputRow}>
+                <Text style={styles.partialLabel}>Bank:</Text>
+                <TextInput
+                  style={[styles.paymentInput, {flex: 1, marginRight: 8}]}
+                  placeholder="Bank amount"
+                  keyboardType="numeric"
+                  value={partialAmounts[item.id]?.bank || ''}
+                  onChangeText={text => updatePartialAmount(item.id, 'bank', text)}
+                />
+              </View>
+              <TouchableOpacity 
+                style={[styles.payButton, {marginTop: 8}]} 
+                onPress={() => handlePay(item.id)}>
+                <Text style={styles.payButtonText}>Pay</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.paymentInputContainer}>
+              <TextInput
+                style={styles.paymentInput}
+                placeholder="Enter payment amount"
+                keyboardType="numeric"
+                value={paidAmounts[item.id] || ''}
+                onChangeText={text => updatePaidAmount(item.id, text)}
+              />
+              <TouchableOpacity style={styles.payButton} onPress={() => handlePay(item.id)}>
+                <Text style={styles.payButtonText}>Pay</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
       </View>
-
-      {paymentMethods[item.id] === 'bank' && (
-        <View style={styles.bankSelectionContainer}>
-          <Text style={styles.sectionTitle}>Select Bank:</Text>
-          <ScrollView 
-            horizontal 
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.bankScrollContainer}
-          >
-            {banks.map((bank, index) => (
-              <TouchableOpacity
-                key={index}
-                style={[
-                  styles.bankButton,
-                  selectedBanks[item.id] === bank && styles.selectedBank
-                ]}
-                onPress={() => updateSelectedBank(item.id, bank)}
-              >
-                <Text style={selectedBanks[item.id] === bank ? styles.selectedBankText : styles.bankText}>
-                  {bank}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-      )}
-
-      <Button 
-        title="Pay" 
-        onPress={() => handlePay(item.id)} 
-        style={styles.payButton}
-      />
-    </View>
-  );
+    );
+  };
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" />
+      <View style={styles.centerContainer}>
+        <ActivityIndicator size="large" color="#007BFF" />
+        <Text>Loading Transactions...</Text>
       </View>
     );
   }
 
   if (error) {
     return (
-      <View style={styles.errorContainer}>
+      <View style={styles.centerContainer}>
+        <MaterialIcons name="error-outline" size={60} color="#D32F2F" />
         <Text style={styles.errorText}>{error}</Text>
-        <Button title="Retry" onPress={fetchTransactions} />
+        <TouchableOpacity style={styles.retryButton} onPress={fetchTransactions}>
+          <Text style={styles.retryButtonText}>Retry</Text>
+        </TouchableOpacity>
       </View>
     );
   }
 
   return (
-    <FlatList
-      data={transactions}
-      renderItem={renderTransaction}
-      keyExtractor={item => item.id.toString()}
-      contentContainerStyle={styles.container}
-    />
+    <SafeAreaView style={styles.container}>
+      <FlatList
+        data={transactions}
+        renderItem={renderTransaction}
+        keyExtractor={item => item.id.toString()}
+        contentContainerStyle={styles.listContainer}
+        ListEmptyComponent={() => (
+          <View style={styles.centerContainer}>
+            <Text>No new transactions found.</Text>
+          </View>
+        )}
+      />
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
+    backgroundColor: '#F0F2F5',
+  },
+  listContainer: {
     padding: 10,
   },
-  loadingContainer: {
+  centerContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    padding: 20,
   },
   errorText: {
-    color: 'red',
-    marginBottom: 10,
+    color: '#D32F2F',
+    textAlign: 'center',
+    fontSize: 16,
+    marginTop: 10,
   },
-  transactionCard: {
-    marginBottom: 15,
+  retryButton: {
+    marginTop: 20,
+    backgroundColor: '#007BFF',
+    paddingVertical: 10,
+    paddingHorizontal: 30,
+    borderRadius: 25,
+  },
+  retryButtonText: {
+    color: '#fff',
+    fontSize: 16,
+  },
+  card: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  customerName: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  date: {
+    fontSize: 12,
+    color: '#666',
+  },
+  cardBody: {
+    marginBottom: 12,
+  },
+  itemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 4,
+  },
+  itemName: {
+    fontSize: 14,
+    color: '#555',
+  },
+  itemDetails: {
+    fontSize: 14,
+    color: '#555',
+  },
+  separator: {
+    height: 1,
+    backgroundColor: '#E0E0E0',
+    marginVertical: 12,
+  },
+  cardFooter: {
+    marginBottom: 16,
+  },
+  totalContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  totalLabel: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#333',
+  },
+  totalAmount: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  unpaidLabel: {
+    fontSize: 14,
+    color: '#D32F2F',
+    fontWeight: '500',
+  },
+  unpaidAmount: {
+    fontSize: 14,
+    color: '#D32F2F',
+    fontWeight: 'bold',
+  },
+  paymentSection: {
+    marginTop: 8,
+  },
+  paymentMethodOptions: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginBottom: 16,
+  },
+  paymentMethodButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 15,
+    borderRadius: 25,
+    borderWidth: 1,
+    borderColor: '#ddd',
+    backgroundColor: '#f9f9f9',
+    marginHorizontal: 4,
+  },
+  selectedPaymentMethod: {
+    backgroundColor: '#007BFF',
+    borderColor: '#007BFF',
+  },
+  paymentMethodText: {
+    marginLeft: 8,
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333',
+  },
+  selectedPaymentMethodText: {
+    color: '#fff',
+  },
+  bankSelectorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  bankLabel: {
+    marginRight: 10,
+    fontSize: 14,
+    color: '#555',
+  },
+  bankSelector: {
+    flex: 1,
+    marginBottom: 12,
+  },
+  partialPaymentContainer: {
+    marginTop: 8,
+  },
+  partialInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  partialLabel: {
+    width: 60,
+    fontSize: 14,
+    color: '#555',
+  },
+  bankSelectorInput: {
+    backgroundColor: '#F0F2F5',
+    borderRadius: 8,
     padding: 12,
     borderWidth: 1,
     borderColor: '#ddd',
-    borderRadius: 6,
-    backgroundColor: '#fff',
-    flexDirection: 'column',
   },
-  customerName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 4,
-    flexWrap: 'wrap',
-  },
-  date: {
+  bankSelectorText: {
     fontSize: 14,
-    color: 'gray',
-    marginBottom: 4,
+    color: '#333',
   },
-  paymentMethod: {
-    fontSize: 14,
-    marginBottom: 4,
-  },
-  total: {
-    fontSize: 14,
-    marginBottom: 4,
-  },
-  unpaid: {
-    fontSize: 14,
-    color: 'red',
-    marginBottom: 4,
-  },
-  itemsHeader: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    marginTop: 8,
-  },
-  itemRow: {
-    marginBottom: 5,
-    marginLeft: 10,
-    marginBottom: 5,
-  },
-  itemName: {
-    fontWeight: 'bold',
-  },
-  paymentInput: {
-    height: 40,
-    borderColor: 'gray',
-    borderWidth: 1,
-    marginBottom: 10,
-    padding: 10,
-  },
-  paymentMethodContainer: {
-    marginBottom: 10,
-  },
-  radioContainer: {
+  paymentInputContainer: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 5,
-  },
-  paymentMethodButton: {
-    flex: 1,
-    padding: 10,
-    marginHorizontal: 5,
-    borderRadius: 5,
-    borderWidth: 1,
-    borderColor: '#ddd',
     alignItems: 'center',
   },
-  selectedMethod: {
-    backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
-  },
-  methodText: {
-    color: '#000',
-  },
-  selectedMethodText: {
-    color: '#fff',
-  },
-  bankSelectionContainer: {
-    marginBottom: 10,
-  },
-  bankScrollContainer: {
-    paddingVertical: 5,
-  },
-  bankButton: {
-    padding: 10,
-    marginRight: 8,
-    borderRadius: 5,
-    borderWidth: 1,
+  paymentInput: {
+    flex: 1,
+    height: 48,
     borderColor: '#ddd',
-  },
-  selectedBank: {
-    backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
-  },
-  bankText: {
-    color: '#000',
-  },
-  selectedBankText: {
-    color: '#fff',
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    marginRight: 8,
+    backgroundColor: '#fff',
   },
   payButton: {
-    marginTop: 10,
+    backgroundColor: '#28A745',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  payButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
 });
 

@@ -28,16 +28,22 @@ const PayOrderScreen = ({ navigation, route }) => {
     try {
       setLoading(true);
       const token = await AsyncStorage.getItem('token');
-      const payload = {
-        action: 'payOrderCredit',
-        order_id: order.id,
-        amount: parseFloat(amount),
-        payment_method: paymentMethod,
-        bank_name: bankName
-      };
+      
+      // Create FormData object
+      const formData = new FormData();
+      formData.append('action', 'payOrderCredit');
+      formData.append('order_id', order.id);
+      formData.append('amount', parseFloat(amount));
+      formData.append('payment_method', paymentMethod);
+      if (bankName) {
+        formData.append('bank_name', bankName);
+      }
 
-      const response = await axios.post(API_URL, payload, {
-        headers: { Authorization: `Bearer ${token}` }
+      const response = await axios.post(API_URL, formData, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'multipart/form-data'
+        }
       });
 
       if (response.data.success) {

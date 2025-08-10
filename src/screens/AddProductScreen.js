@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -30,12 +30,66 @@ axiosRetry(productApi, {
     axiosRetry.isNetworkError(error) || axiosRetry.isIdempotentRequestError(error),
 });
 
-const CATEGORIES = ['balstera', 'accessory', 'battery', 'mestawet', 'cherke', 'blon'];
-
 const AddProductScreen = ({ navigation }) => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [categories, setCategories] = useState([]);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [categoryLoading, setCategoryLoading] = useState(true);
+  const [categoryError, setCategoryError] = useState(null);
+  const [unauthorized, setUnauthorized] = useState(false);
+
+  // Check admin access when component mounts
+  useEffect(() => {
+    if (user?.role !== 'admin') {
+      setUnauthorized(true);
+      Alert.alert(
+        'የስልጣን እገዛ ያልተሰጠው መግቢያ',
+        'ይህን ገጽ ለማየት የአስተዳዳሪ ስልጣን ያስፈልጋል።',
+        [
+          {
+            text: 'እሺ',
+            onPress: () => navigation.goBack(),
+          },
+        ]
+      );
+    }
+  }, [user, navigation]);
+
+  if (unauthorized) {
+    return (
+      <View style={styles.unauthorizedContainer}>
+        <Text style={styles.unauthorizedText}>ይቅርታ፣ ይህን ገጽ ለማየት የሚያስፈልግ ፈቃድ የለዎትም።</Text>
+      </View>
+    );
+  }
+
+  // Fetch categories from API
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        setCategoryLoading(true);
+        const token = await AsyncStorage.getItem('token');
+        const response = await productApi.get('', {
+          params: { action: 'getCategories' },
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        
+        if (response.data.success) {
+          setCategories(response.data.data);
+        } else {
+          setCategoryError('Failed to load categories');
+        }
+      } catch (error) {
+        console.error('Error fetching categories:', error);
+        setCategoryError('Error loading categories. Please try again.');
+      } finally {
+        setCategoryLoading(false);
+      }
+    };
+
+    fetchCategories();
+  }, []);
 
   const ProductSchema = Yup.object().shape({
     name: Yup.string().required('የእቃ ስም ያስፈልጋል'),
@@ -58,6 +112,7 @@ const AddProductScreen = ({ navigation }) => {
 
   const handleAddProduct = async (values, { resetForm }) => {
     if (user?.role !== 'admin') {
+      setUnauthorized(true);
       Alert.alert('Error', 'ምርቶችን ማከል በአድሚኖች ብቻ ይቻላል');
       return;
     }
@@ -139,20 +194,28 @@ const AddProductScreen = ({ navigation }) => {
                 placeholderTextColor="#888"
               />
 
-              {/* Category Selector */}
-              <Text style={styles.label}>ምድብ</Text>
-              <TouchableOpacity
-                style={styles.categorySelector}
-                onPress={() => setShowCategoryModal(true)}
-              >
-                <Text style={styles.selectedCategoryText}>
-                  {values.category || 'ምድብ ይምረጡ'}
-                </Text>
-                <Text style={styles.arrow}>▼</Text>
-              </TouchableOpacity>
-              {touched.category && errors.category && (
-                <Text style={styles.errorText}>{errors.category}</Text>
-              )}
+              <View style={styles.inputContainer}>
+                <Text style={styles.label}>ምድብ</Text>
+                {categoryLoading ? (
+                  <Text>Loading categories...</Text>
+                ) : categoryError ? (
+                  <Text style={styles.errorText}>{categoryError}</Text>
+                ) : categories.length === 0 ? (
+                  <Text>No categories found. Please add categories first.</Text>
+                ) : (
+                  <TouchableOpacity
+                    style={styles.categoryButton}
+                    onPress={() => setShowCategoryModal(true)}
+                  >
+                    <Text style={styles.categoryButtonText}>
+                      {values.category || 'Select Category'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                {touched.category && errors.category && (
+                  <Text style={styles.errorText}>{errors.category}</Text>
+                )}
+              </View>
 
               <Input
                 label="Description - Optional"
@@ -217,35 +280,36 @@ const AddProductScreen = ({ navigation }) => {
                 disabled={loading}
               />
 
-              {/* ← Move Modal inside Formik so setFieldValue is available */}
               <Modal
                 visible={showCategoryModal}
+                transparent={true}
                 animationType="slide"
-                transparent
                 onRequestClose={() => setShowCategoryModal(false)}
               >
                 <View style={styles.modalContainer}>
                   <View style={styles.modalContent}>
-                    <Text style={styles.modalTitle}>ምድብ ይምረጡ</Text>
-                    <View style={styles.categoriesContainer}>
-                      {CATEGORIES.map((cat) => (
-                        <TouchableOpacity
-                          key={cat}
-                          style={styles.categoryButton}
-                          onPress={() => {
-                            setFieldValue('category', cat);
-                            setShowCategoryModal(false);
-                          }}
-                        >
-                          <Text style={styles.categoryText}>{cat}</Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
+                    <Text style={styles.modalTitle}>Select Category</Text>
+                    {categories.map((category) => (
+                      <TouchableOpacity
+                        key={category.id}
+                        style={styles.categoryItem}
+                        onPress={() => {
+                          setFieldValue('category', category.name);
+                          setShowCategoryModal(false);
+                        }}
+                      >
+                        <Text>{category.name}</Text>
+                        {category.description && (
+                          <Text style={styles.categoryDescription}>
+                            {category.description}
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                    ))}
                     <Button
-                      title="ዝጋ"
-                      buttonStyle={styles.closeButton}
-                      titleStyle={styles.buttonText}
+                      title="Close"
                       onPress={() => setShowCategoryModal(false)}
+                      buttonStyle={styles.closeButton}
                     />
                   </View>
                 </View>
@@ -259,6 +323,19 @@ const AddProductScreen = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
+  unauthorizedContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+    backgroundColor: '#f5f5f5',
+  },
+  unauthorizedText: {
+    fontSize: 18,
+    textAlign: 'center',
+    color: '#d32f2f',
+    marginBottom: 20,
+  },
   container: { flex: 1, backgroundColor: '#f5f5f5' },
   label: {
     fontSize: 16,
@@ -267,21 +344,23 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     marginLeft: 10,
   },
-  categorySelector: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#86939e',
-    borderRadius: 8,
-    paddingHorizontal: 15,
-    paddingVertical: 12,
-    marginBottom: 15,
+  inputContainer: {
     marginHorizontal: 10,
-    backgroundColor: '#fff',
+    marginBottom: 15,
   },
-  selectedCategoryText: { fontSize: 16, color: '#2d3436' },
-  arrow: { fontSize: 16, color: '#86939e' },
+  categoryButton: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    padding: 10,
+    borderRadius: 5,
+    marginBottom: 10,
+    minHeight: 44, // Better touch target
+    justifyContent: 'center',
+  },
+  categoryButtonText: {
+    fontSize: 16,
+    color: '#2d3436',
+  },
   errorText: { color: 'red', marginLeft: 10, marginBottom: 10, fontSize: 14 },
   modalContainer: {
     flex: 1,
@@ -303,24 +382,18 @@ const styles = StyleSheet.create({
     marginBottom: 15,
     textAlign: 'center',
   },
-  categoriesContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    marginBottom: 15,
+  categoryItem: {
+    padding: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+    width: '100%',
   },
-  categoryButton: {
-    backgroundColor: '#ecf0f1',
-    borderRadius: 20,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    margin: 5,
-    borderWidth: 1,
-    borderColor: '#dfe6e9',
+  categoryDescription: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 4,
   },
-  categoryText: { fontSize: 16, color: '#2d3436', fontWeight: '500' },
   closeButton: { backgroundColor: '#e74c3c', borderRadius: 12, height: 48, marginTop: 10 },
-  buttonText: { fontWeight: '600', fontSize: 15, color: 'white' },
   submitButton: { backgroundColor: '#2ecc71', marginTop: 20 },
   cancelButton: { marginTop: 10 },
 });

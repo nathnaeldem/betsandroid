@@ -1,5 +1,7 @@
 import axios from 'axios';
 import axiosRetry from 'axios-retry'; // Import axios-retry
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { navigate } from '../context/NavigationContext';
 
 // Replace with your actual API base URL
 const API_URL = 'https://dankula.x10.mx/auth.php';
@@ -33,9 +35,55 @@ axiosRetry(api, {
   },
 });
 
+// Function to get the stored token
+const getStoredToken = async () => {
+  try {
+    return await AsyncStorage.getItem('token');
+  } catch (e) {
+    console.error('Failed to get token from storage:', e);
+    return null;
+  }
+};
+
+// Add a request interceptor to include the token in headers
+api.interceptors.request.use(
+  async (config) => {
+    const token = await getStoredToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Centralized sign-out function
+const signOut = async () => {
+  await AsyncStorage.removeItem('token');
+  await AsyncStorage.removeItem('user');
+  navigate('Login');
+};
+
+// Add an interceptor to handle 401 errors
+api.interceptors.response.use(
+  (response) => response, // Simply return the response if it's successful
+  (error) => {
+    // Check if the error is a 401 Unauthorized
+    if (error.response && error.response.status === 401) {
+      console.log('Token expired or invalid. Signing out.');
+      signOut();
+    }
+    // Return the error to be handled by the calling function
+    return Promise.reject(error);
+  }
+);
 
 // Add defaults to authApi
 const authApi = {
+  signOut, // Expose the signOut function
+  getStoredToken,
   // Expose the defaults from the configured 'api' instance
   defaults: api.defaults,
 
@@ -128,6 +176,21 @@ const authApi = {
       );
     }
   },
+  payUnpaidAmount: async (paymentData) => {
+    try {
+      const response = await api.post('', paymentData, {
+        params: { action: 'pay_unpaid_amount' }
+      });
+      return response.data;
+    } catch (error) {
+      console.error('Error in payUnpaidAmount:', error.response?.data || error.message);
+      throw new Error(
+        error.response?.data?.message ||
+        'Failed to pay unpaid amount. Please try again.'
+      );
+    }
+  },
+
   getUnpaidTransactions: async () => {
     try {
       const response = await api.post('', {}, {

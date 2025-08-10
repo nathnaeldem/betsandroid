@@ -25,23 +25,58 @@ export default function AdminUserManagement() {
   const [workers, setWorkers] = useState([]);
 
   const callApi = async (action, data) => {
-    const token = await AsyncStorage.getItem('token');
-    const res = await adminApi.post(`?action=${action}`, data, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    return res.data;
+    console.log(`Calling API: ${action}`, { data });
+    try {
+      const token = await AsyncStorage.getItem('token');
+      console.log('API Token:', token ? 'Token exists' : 'No token found');
+      
+      const config = {
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      };
+      
+      console.log('Sending request to:', `${API_URL}?action=${action}`);
+      console.log('Request config:', JSON.stringify(config, null, 2));
+      
+      const res = await adminApi.post(`?action=${action}`, data, config);
+      
+      console.log(`API ${action} response:`, JSON.stringify(res.data, null, 2));
+      return res.data;
+    } catch (error) {
+      console.error(`API ${action} error:`, {
+        message: error.message,
+        response: error.response ? {
+          status: error.response.status,
+          data: error.response.data
+        } : 'No response',
+        request: error.request ? 'Request was made but no response received' : 'No request was made'
+      });
+      throw error;
+    }
   };
 
   const fetchWorkers = useCallback(async () => {
+    console.log('Fetching workers...');
     try {
+      const token = await AsyncStorage.getItem('token');
+      console.log('Using token:', token ? 'Token exists' : 'No token found');
+      
       const response = await callApi('get_workers', {});
-      if (response.success) {
-        setWorkers(response.workers);
+      console.log('API Response:', JSON.stringify(response, null, 2));
+      
+      if (response && response.success) {
+        console.log('Workers fetched successfully, count:', response.workers ? response.workers.length : 0);
+        setWorkers(response.workers || []);
       } else {
-        Alert.alert('Error', response.message || 'Failed to fetch workers.');
+        const errorMsg = response && response.message ? response.message : 'Failed to fetch workers.';
+        console.error('Error fetching workers:', errorMsg);
+        Alert.alert('Error', errorMsg);
       }
     } catch (err) {
-      Alert.alert('Error', err.message);
+      console.error('Exception in fetchWorkers:', err);
+      Alert.alert('Error', err.message || 'An error occurred while fetching workers');
     }
   }, []);
 

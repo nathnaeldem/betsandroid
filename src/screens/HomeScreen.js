@@ -10,6 +10,7 @@ import {
   Text as RNText
 } from 'react-native';
 import { Text, Button } from 'react-native-elements';
+import { FlatList } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { MaterialIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -30,6 +31,63 @@ const HomeScreen = ({ navigation }) => {
   const [partialErrors, setPartialErrors] = useState({});
   const [paymentMethods, setPaymentMethods] = useState({});
   const [selectedBanks, setSelectedBanks] = useState({});
+  const [showLowStockModal, setShowLowStockModal] = useState(false);
+const [lowStockProducts, setLowStockProducts] = useState([]);
+const [categories, setCategories] = useState([]);
+const [selectedCategory, setSelectedCategory] = useState('all');
+const [loadingLowStock, setLoadingLowStock] = useState(false);
+const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+
+// New function to fetch low stock products
+const fetchLowStockProducts = async (categoryId = null) => {
+  try {
+    setLoadingLowStock(true);
+    const token = await getAuthToken();
+    const response = await fetch(`${API_URL}?action=getLowStockProductsWithCategories`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        category_id: categoryId === 'all' ? null : categoryId
+      })
+    });
+
+    const data = await response.json();
+    if (data.success) {
+      setLowStockProducts(data.products);
+    }
+  } catch (error) {
+    console.error("Error fetching low stock:", error);
+  } finally {
+    setLoadingLowStock(false);
+  }
+};
+
+// New function to fetch categories
+const fetchCategories = async () => {
+  try {
+    const token = await getAuthToken();
+    const response = await fetch(`${API_URL}?action=getCategories`, {
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    });
+    
+    const data = await response.json();
+    if (data.success) {
+      setCategories(data.data);
+    }
+  } catch (error) {
+    console.error("Error fetching categories:", error);
+  }
+};
+
+// Add to useEffect to fetch categories on mount
+useEffect(() => {
+  fetchCategories();
+}, []);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -96,7 +154,7 @@ const HomeScreen = ({ navigation }) => {
         throw new Error(data.message || 'Invalid data format received from server');
       }
     } catch (error) {
-      console.error("Failed to fetch unpaid transactions:", error);
+            console.error("Failed to fetch unpaid transactions:", error);
       setError(error.message);
     } finally {
       setLoadingUnpaid(false);
@@ -125,7 +183,7 @@ const HomeScreen = ({ navigation }) => {
         paymentData.bank_name = bankName;
       }
 
-      const response = await fetch(`${API_URL}?action=pay_unpaid_amount`, {
+            const response = await fetch(`${API_URL}?action=pay_unpaid_amount`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -150,7 +208,7 @@ const HomeScreen = ({ navigation }) => {
           throw new Error('Payment failed on server');
         }
       } else {
-        const errorText = await response.text();
+const errorText = await response.text();
         throw new Error(`Payment failed: ${response.status} - ${errorText}`);
       }
     } catch (error) {
@@ -222,6 +280,23 @@ const HomeScreen = ({ navigation }) => {
     <>
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.header}>
+        <View style={styles.headerTopRow}>
+  
+  <View style={styles.alertSection}>
+    {/* Existing unpaid counter */}
+    <TouchableOpacity 
+      onPress={() => setShowLowStockModal(true)}
+      style={styles.alertButton}
+    >
+      <MaterialIcons name="notifications" size={24} color="#e74c3c" />
+      {lowStockProducts.length > 0 && (
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{lowStockProducts.length}</Text>
+        </View>
+      )}
+    </TouchableOpacity>
+  </View>
+</View>
           <View style={styles.headerTopRow}>
             <Text style={styles.welcomeText}>Welcome back,</Text>
             {user?.role === 'admin' && (
@@ -275,7 +350,7 @@ const HomeScreen = ({ navigation }) => {
                   onPress={() => navigation.navigate('ProductOrder')}
                 />
                 <Button
-                  title="Old Credit Transactions"
+                  title="New Transactions"
                   buttonStyle={styles.newTransactionButton}
                   titleStyle={styles.buttonTitle}
                   icon={<MaterialIcons name="receipt" size={22} color="white" style={styles.icon} />}
@@ -360,19 +435,40 @@ const HomeScreen = ({ navigation }) => {
                   icon={<MaterialIcons name="car-repair" size={22} color="white" style={styles.icon} />}
                   onPress={() => navigation.navigate('CarWashSpendingScreen')}
                 />
+                 <Button
+                  title="Institutional Spending"
+                  buttonStyle={styles.carWashSpendingButton}
+                  titleStyle={styles.buttonTitle}
+                  icon={<MaterialIcons name="car-repair" size={22} color="white" style={styles.icon} />}
+                  onPress={() => navigation.navigate('InstitutionalSpending')}
+                />
                 <Button
-                  title="Commission Report"
+                  title="Car wash Report"
                   buttonStyle={styles.commissionButton}
                   titleStyle={styles.buttonTitle}
                   icon={<MaterialIcons name="leaderboard" size={22} color="white" style={styles.icon} />}
-                  onPress={() => navigation.navigate('CommissionReportScreen')}
+                  onPress={() => navigation.navigate('CarwashReportScreen')}
                 />
                 <Button
+                  title="workers credit"
+                  buttonStyle={styles.analyticsButton}
+                  titleStyle={styles.buttonTitle}
+                 icon={<MaterialIcons name="credit-card" size={22} color="white" style={styles.icon} />}
+                  onPress={() => navigation.navigate('WorkersCredit')}
+                />
+                                <Button
                   title="User Management"
                   buttonStyle={styles.adminButton}
                   titleStyle={styles.buttonTitle}
                   icon={<MaterialIcons name="manage-accounts" size={22} color="white" style={styles.icon} />}
                   onPress={() => navigation.navigate('AdminUserManagement')}
+                />
+                <Button
+                  title="Manage Categories"
+                  buttonStyle={styles.primaryButton}
+                  titleStyle={styles.buttonTitle}
+                  icon={<MaterialIcons name="category" size={22} color="white" style={styles.icon} />}
+                  onPress={() => navigation.navigate('CategoryManagement')}
                 />
                 
               </>
@@ -482,6 +578,90 @@ const HomeScreen = ({ navigation }) => {
           </View>
         </View>
       </Modal>
+      <Modal 
+  visible={showLowStockModal} 
+  transparent 
+  animationType="slide"
+  onRequestClose={() => setShowLowStockModal(false)}
+>
+  <View style={styles.modalContainer}>
+    <View style={styles.modalContent}>
+      <Text style={styles.modalTitle}>Low Stock Alert</Text>
+      
+      {/* Category Filter */}
+      <View style={styles.filterContainer}>
+        <Text style={styles.filterLabel}>Filter by Category:</Text>
+        <TouchableOpacity 
+          style={styles.dropdownButton}
+          onPress={() => setShowCategoryDropdown(!showCategoryDropdown)}
+        >
+          <Text style={styles.dropdownButtonText}>
+            {selectedCategory === 'all' ? 'All Categories' : 
+             categories.find(cat => cat.id === selectedCategory)?.name || 'Select Category'}
+          </Text>
+          <MaterialIcons 
+            name={showCategoryDropdown ? 'keyboard-arrow-up' : 'keyboard-arrow-down'} 
+            size={24} 
+            color="#333" 
+          />
+        </TouchableOpacity>
+        
+        {showCategoryDropdown && (
+          <View style={styles.dropdownContainer}>
+            <FlatList
+              data={[{ id: 'all', name: 'All Categories' }, ...categories]}
+              keyExtractor={item => item.id.toString()}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  style={styles.dropdownItem}
+                  onPress={() => {
+                    setSelectedCategory(item.id);
+                    setShowCategoryDropdown(false);
+                    fetchLowStockProducts(item.id);
+                  }}
+                >
+                  <Text style={styles.dropdownItemText}>{item.name}</Text>
+                </TouchableOpacity>
+              )}
+              style={styles.dropdownList}
+            />
+          </View>
+        )}
+      </View>
+      
+      {/* Product List */}
+      {loadingLowStock ? (
+        <ActivityIndicator size="large" color="#0984e3" />
+      ) : lowStockProducts.length === 0 ? (
+        <Text style={styles.noProductsText}>No low stock products found</Text>
+      ) : (
+        <FlatList
+          data={lowStockProducts}
+          keyExtractor={item => item.id.toString()}
+          renderItem={({ item }) => (
+            <View style={styles.productItem}>
+              <Text style={styles.productName}>{item.name}</Text>
+              <View style={styles.stockInfo}>
+                <Text style={styles.stockText}>
+                  Stock: {item.current_stock} / Low: {item.low_stock}
+                </Text>
+                <Text style={styles.categoryText}>
+                  {item.category_name || 'Uncategorized'}
+                </Text>
+              </View>
+            </View>
+          )}
+        />
+      )}
+      
+      <Button
+        title="Close"
+        onPress={() => setShowLowStockModal(false)}
+        buttonStyle={styles.modalCloseButton}
+      />
+    </View>
+  </View>
+</Modal>
     </>
   );
 };
@@ -614,7 +794,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f8f9fa',
   },
   loadingText: {
     marginTop: 10,
@@ -638,7 +817,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  unpaidCounterButton: {
+    unpaidCounterButton: {
     backgroundColor: '#fde2e2',
     borderRadius: 20,
     paddingVertical: 6,
@@ -834,10 +1013,51 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: 'bold',
-    marginBottom: 16,
+    marginBottom: 20,
     color: '#2d3436',
+  },
+  dropdownButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 4,
+    padding: 12,
+    marginTop: 8,
+    backgroundColor: '#fff',
+  },
+  dropdownButtonText: {
+    fontSize: 16,
+    color: '#333',
+  },
+  dropdownContainer: {
+    position: 'absolute',
+    top: '100%',
+    left: 0,
+    right: 0,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 4,
+    marginTop: 4,
+    maxHeight: 200,
+    zIndex: 1000,
+    elevation: 5,
+  },
+  dropdownList: {
+    flex: 1,
+  },
+  dropdownItem: {
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  dropdownItemText: {
+    fontSize: 16,
+    color: '#333',
   },
   noTransactionsText: {
     textAlign: 'center',
@@ -1034,6 +1254,72 @@ const styles = StyleSheet.create({
     marginBottom: 5,
     color: '#2d3436',
   },
+  // Add to existing styles
+alertSection: {
+  flexDirection: 'row',
+  alignItems: 'center',
+},
+alertButton: {
+  marginLeft: 15,
+  position: 'relative',
+},
+badge: {
+  position: 'absolute',
+  top: -5,
+  right: -5,
+  backgroundColor: '#e74c3c',
+  borderRadius: 10,
+  width: 20,
+  height: 20,
+  justifyContent: 'center',
+  alignItems: 'center',
+},
+badgeText: {
+  color: 'white',
+  fontSize: 12,
+  fontWeight: 'bold',
+},
+filterContainer: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  marginBottom: 15,
+},
+filterLabel: {
+  marginRight: 10,
+  fontSize: 16,
+},
+categoryPicker: {
+  flex: 1,
+  height: 50,
+},
+productItem: {
+  padding: 15,
+  borderBottomWidth: 1,
+  borderBottomColor: '#eee',
+},
+productName: {
+  fontSize: 18,
+  fontWeight: 'bold',
+  marginBottom: 5,
+},
+stockInfo: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+},
+stockText: {
+  color: '#e74c3c',
+  fontWeight: '500',
+},
+categoryText: {
+  color: '#636e72',
+  fontStyle: 'italic',
+},
+noProductsText: {
+  textAlign: 'center',
+  marginVertical: 20,
+  fontSize: 16,
+  color: '#636e72',
+},
 });
 
 export default HomeScreen;

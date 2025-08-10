@@ -1,9 +1,9 @@
 {
   "expo": {
     "name": "Betse Central",
-    "slug": "betse-centralianias",
-    "version": "1.0.4",
-    "scheme": "betsecentralianias",
+    "slug": "betse-centralianiasum",
+    "version": "1.0.6",
+    "scheme": "betsecentralianiasum",
     "orientation": "portrait",
     "icon": "./logo.png",
     "userInterfaceStyle": "light",
@@ -20,10 +20,10 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.mrx.betsecentralianias"
+      "bundleIdentifier": "com.mrx.betsecentralianiasum"
     },
     "android": {
-      "package": "com.mrx.betsecentralianias",
+      "package": "com.mrx.betsecentralianiasum",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -35,7 +35,7 @@
     },
     "extra": {
       "eas": {
-        "projectId": "fc4d3a1e-2778-4fa4-9e4a-d715b6fa92da"
+        "projectId": "a2299a1b-5b4e-4250-a0d7-00e8e54b5701"
       }
     }
   }

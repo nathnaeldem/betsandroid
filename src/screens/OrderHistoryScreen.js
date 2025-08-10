@@ -44,10 +44,15 @@ const OrderHistoryScreen = ({ navigation }) => {
       const token = await AsyncStorage.getItem('token');
       const response = await axios.post(
         API_URL,
-        {},
         {
-          params: { action: 'receiveOrder', order_id: orderId },
-          headers: { Authorization: `Bearer ${token}` },
+          action: 'receiveOrder',
+          order_id: orderId
+        },
+        {
+          headers: { 
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
         }
       );
       
@@ -55,7 +60,7 @@ const OrderHistoryScreen = ({ navigation }) => {
       Alert.alert('Success', 'Order received successfully');
     } catch (error) {
       console.error('Receive error:', error);
-      Alert.alert('Error', 'Failed to receive order');
+      Alert.alert('Error', error.response?.data?.message || 'Failed to receive order');
     }
   };
 

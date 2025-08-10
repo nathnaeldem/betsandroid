@@ -27,18 +27,35 @@ const API_URL = 'https://dankula.x10.mx/auth.php';
 const CarWashSpendingScreen = () => {
   const { user } = useAuth();
   const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState('purchase');
+  const [category, setCategory] = useState('largo');
   const [reason, setReason] = useState('');
   const [comment, setComment] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
+  // Payment method and bank dropdown state
+  const [paymentMethod, setPaymentMethod] = useState('cash');
+  const [openPaymentMethodPicker, setOpenPaymentMethodPicker] = useState(false);
+  const [paymentMethodItems, setPaymentMethodItems] = useState([
+    { label: 'Cash', value: 'cash' },
+    { label: 'Bank', value: 'bank' },
+  ]);
+  const [bankName, setBankName] = useState('');
+  const [openBankPicker, setOpenBankPicker] = useState(false);
+  const [bankItems, setBankItems] = useState([
+    { label: 'Awash', value: 'Awash' },
+    { label: 'CBE', value: 'CBE' },
+    { label: 'Dashen', value: 'Dashen' },
+    { label: 'Abyssinia', value: 'Abyssinia' },
+    { label: 'Other', value: 'Other' },
+  ]);
+
   // Dropdown picker state
   const [openCategoryPicker, setOpenCategoryPicker] = useState(false);
   const [categoryItems, setCategoryItems] = useState([
-    { label: 'Purchase', value: 'purchase' },
-    { label: 'Logistics', value: 'logistics' },
-    { label: 'Consumption', value: 'consumption' },
+    { label: 'largo', value: 'largo' },
+    { label: 'maintenance', value: 'maintenance' },
+    { label: 'other', value: 'other' },
   ]);
 
   const handleSubmit = async () => {
@@ -69,6 +86,8 @@ const CarWashSpendingScreen = () => {
         category,
         reason,
         comment,
+        payment_method: paymentMethod,
+        bank_name: paymentMethod === 'bank' ? bankName : '',
       };
 
       const response = await axios.post(
@@ -85,9 +104,11 @@ const CarWashSpendingScreen = () => {
       if (responseData.success) {
         // Clear form
         setAmount('');
-        setCategory('purchase');
+        setCategory('largo');
         setReason('');
         setComment('');
+        setPaymentMethod('cash');
+        setBankName('');
         Alert.alert('Success', 'Spending recorded successfully!'); // Changed from alert to Alert.alert
       } else {
         // If the API returns success: false, it's a server-side validation/business logic error, not a network error.
@@ -194,14 +215,62 @@ const CarWashSpendingScreen = () => {
             inputStyle={styles.inputText}
           />
 
-         
+          {/* Payment Method Dropdown */}
+          <View style={[styles.pickerContainer, { zIndex: 3000 }]}>
+            <Text style={styles.label}>Payment Method</Text>
+            <DropdownPicker
+              open={openPaymentMethodPicker}
+              value={paymentMethod}
+              items={paymentMethodItems}
+              setOpen={setOpenPaymentMethodPicker}
+              setValue={setPaymentMethod}
+              setItems={setPaymentMethodItems}
+              placeholder="Select payment method"
+              containerStyle={styles.dropdownContainer}
+              style={styles.dropdownStyle}
+              itemStyle={styles.itemStyle}
+              dropDownContainerStyle={styles.dropDownContainerStyle}
+              labelStyle={styles.dropdownLabel}
+              placeholderStyle={styles.dropdownPlaceholder}
+              listMode="SCROLLVIEW"
+              scrollViewProps={{
+                nestedScrollEnabled: true,
+              }}
+            />
+          </View>
+
+          {/* Bank Dropdown - conditional */}
+          {paymentMethod === 'bank' && (
+            <View style={[styles.pickerContainer, { zIndex: 2000 }]}>
+              <Text style={styles.label}>Bank Name</Text>
+              <DropdownPicker
+                open={openBankPicker}
+                value={bankName}
+                items={bankItems}
+                setOpen={setOpenBankPicker}
+                setValue={setBankName}
+                setItems={setBankItems}
+                placeholder="Select bank"
+                containerStyle={styles.dropdownContainer}
+                style={styles.dropdownStyle}
+                itemStyle={styles.itemStyle}
+                dropDownContainerStyle={styles.dropDownContainerStyle}
+                labelStyle={styles.dropdownLabel}
+                placeholderStyle={styles.dropdownPlaceholder}
+                listMode="SCROLLVIEW"
+                scrollViewProps={{
+                  nestedScrollEnabled: true,
+                }}
+              />
+            </View>
+          )}
 
           <Button
             title="Record Spending"
             onPress={handleSubmit}
             buttonStyle={styles.submitButton}
             titleStyle={styles.submitButtonTitle}
-            disabled={loading || !amount || parseFloat(amount) <= 0 || !reason.trim()} // More robust disabling
+            disabled={loading || !amount || parseFloat(amount) <= 0 || !reason.trim() || (paymentMethod === 'bank' && !bankName)}
             icon={<MaterialIcons name="save" size={20} color="#fff" style={{ marginRight: 5 }} />}
           />
         </View>

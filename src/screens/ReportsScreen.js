@@ -35,6 +35,20 @@ const AnalyticsReportScreen = ({ navigation }) => {
   const [endDate, setEndDate] = useState(new Date());
   const [showStartPicker, setShowStartPicker] = useState(false);
   const [showEndPicker, setShowEndPicker] = useState(false);
+  const [expandedSections, setExpandedSections] = useState({
+    sales: true,
+    payments: true,
+    expenses: true,
+    deposits: true,
+    bankBalances: true
+  });
+
+  const toggleSection = (section) => {
+    setExpandedSections(prev => ({
+      ...prev,
+      [section]: !prev[section]
+    }));
+  };
 
   const fetchReport = async () => { 
     setLoading(true); 
@@ -222,6 +236,11 @@ const AnalyticsReportScreen = ({ navigation }) => {
     ));
   };
 
+  const calculateTotalBankBalance = () => {
+    if (!reportData?.summary?.bank_balances) return 0;
+    return Object.values(reportData.summary.bank_balances).reduce((sum, balance) => sum + parseFloat(balance || 0), 0);
+  };
+
   const renderBankBalance = (bank, balance) => {
     const details = reportData?.summary?.bank_balance_details?.[bank] || [];
     return (
@@ -341,11 +360,30 @@ const AnalyticsReportScreen = ({ navigation }) => {
             Report Period: {new Date(reportData.start_date).toLocaleDateString()} to {new Date(reportData.end_date).toLocaleDateString()}
           </Text>
           <Card containerStyle={styles.sectionCard}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Sales Transactions</Text>
-              <Text style={styles.countBadge}>{reportData.sales.length} transactions</Text>
-            </View>
-            <FlatList data={reportData.sales} renderItem={renderTransactionItem} keyExtractor={(item, index) => `${item.transaction_id}_${index}`} scrollEnabled={false} />
+            <TouchableOpacity 
+              style={styles.sectionHeader} 
+              onPress={() => toggleSection('sales')}
+              activeOpacity={0.8}
+            >
+              <View style={styles.sectionHeaderContent}>
+                <Icon 
+                  name={expandedSections.sales ? 'chevron-down' : 'chevron-right'} 
+                  type="feather" 
+                  size={20} 
+                  color="#4b5563" 
+                />
+                <Text style={styles.sectionTitle}>Sales Transactions</Text>
+                <Text style={styles.countBadge}>{reportData.sales.length} transactions</Text>
+              </View>
+            </TouchableOpacity>
+            {expandedSections.sales && (
+              <FlatList 
+                data={reportData.sales} 
+                renderItem={renderTransactionItem} 
+                keyExtractor={(item, index) => `${item.transaction_id}_${index}`} 
+                scrollEnabled={false} 
+              />
+            )}
           </Card>
           <Card containerStyle={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Financial Summary</Text>
@@ -354,6 +392,7 @@ const AnalyticsReportScreen = ({ navigation }) => {
               {renderSummaryCard('Profit', reportData.summary.total_profit, reportData.summary.total_profit >= 0 ? '#27ae60' : '#e74c3c')}
               {renderSummaryCard('Total Expenses', reportData.summary.total_expenses, '#e74c3c')}
               {renderSummaryCard('Net Income', reportData.summary.net_income, reportData.summary.net_income >= 0 ? '#27ae60' : '#e74c3c')}
+              {renderSummaryCard('Total Credit', reportData.summary.total_credit, '#f59e42')}
             </View>
           </Card>
           
@@ -362,39 +401,84 @@ const AnalyticsReportScreen = ({ navigation }) => {
           {renderPieChart("Expenses by Category", reportData.summary.expense_categories, ['#d63031', '#e17055', '#ff7675', '#fab1a0', '#fd79a8'])}
 
           <Card containerStyle={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Cash & Bank Balances</Text>
+            <TouchableOpacity 
+              style={styles.sectionHeader} 
+              onPress={() => toggleSection('bankBalances')}
+              activeOpacity={0.8}
+            >
+              <View style={styles.sectionHeaderContent}>
+                <Icon 
+                  name={expandedSections.bankBalances ? 'chevron-down' : 'chevron-right'} 
+                  type="feather" 
+                  size={20} 
+                  color="#4b5563" 
+                />
+                <Text style={styles.sectionTitle}>Cash & Bank Balances</Text>
+              </View>
+            </TouchableOpacity>
             
-            <View style={styles.balanceContainer}>
-              <Text style={styles.balanceLabel}>Cash Balance:</Text>
-              <Text style={[styles.balanceValue, { color: reportData.summary.cash_balance >= 0 ? '#27ae60' : '#e74c3c' }]}>
-                {formatCurrency(reportData.summary.cash_balance)}
-              </Text>
-            </View>
-            <View style={styles.balanceDetailContainer}>
-                {renderBalanceDetails(reportData.summary.cash_balance_details)}
-            </View>
-            
-            <View style={styles.bankBalancesContainer}>
-              <Text style={styles.subSectionTitle}>Bank Balances</Text>
-              {Object.entries(reportData.summary.bank_balances).map(([bank, balance]) => 
-                renderBankBalance(bank, balance)
-              )}
-            </View>
+            {expandedSections.bankBalances && (
+              <>
+                <View style={styles.balanceContainer}>
+                  <Text style={styles.balanceLabel}>Cash Balance:</Text>
+                  <Text style={[styles.balanceValue, { color: reportData.summary.cash_balance >= 0 ? '#27ae60' : '#e74c3c' }]}>
+                    {formatCurrency(reportData.summary.cash_balance)}
+                  </Text>
+                </View>
+                <View style={styles.balanceDetailContainer}>
+                    {renderBalanceDetails(reportData.summary.cash_balance_details)}
+                </View>
+                
+                <View style={styles.bankBalancesContainer}>
+                  <View style={styles.bankBalancesHeader}>
+                    <Text style={styles.subSectionTitle}>Bank Balances</Text>
+                    <View style={styles.totalBankBalanceContainer}>
+                      <Text style={styles.totalBankBalanceLabel}>Total: </Text>
+                      <Text style={[styles.totalBankBalance, { color: calculateTotalBankBalance() >= 0 ? '#27ae60' : '#e74c3c' }]}>
+                        {formatCurrency(calculateTotalBankBalance())}
+                      </Text>
+                    </View>
+                  </View>
+                  {Object.entries(reportData.summary.bank_balances).map(([bank, balance]) => 
+                    renderBankBalance(bank, balance)
+                  )}
+                </View>
+              </>
+            )}
           </Card>
           
          
           
           <View style={styles.sectionCard}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionTitleContainer}>
-                <Icon name="money-off" size={24} color="#ef4444" />
-                <Text style={styles.sectionTitle}>Expenses</Text>
+            <TouchableOpacity 
+              style={styles.sectionHeader} 
+              onPress={() => toggleSection('expenses')}
+              activeOpacity={0.8}
+            >
+              <View style={styles.sectionHeaderContent}>
+                <Icon 
+                  name={expandedSections.expenses ? 'chevron-down' : 'chevron-right'} 
+                  type="feather" 
+                  size={20} 
+                  color="#4b5563" 
+                />
+                <View style={styles.sectionTitleContainer}>
+                  <Icon name="money-off" size={24} color="#ef4444" />
+                  <Text style={styles.sectionTitle}>Expenses</Text>
+                </View>
+                <View style={[styles.countBadge, { backgroundColor: '#fef2f2' }]}>
+                  <Text style={[styles.countBadgeText, { color: '#ef4444' }]}>{reportData.expenses.length}</Text>
+                </View>
               </View>
-              <View style={[styles.countBadge, { backgroundColor: '#fef2f2' }]}>
-                <Text style={[styles.countBadgeText, { color: '#ef4444' }]}>{reportData.expenses.length}</Text>
-              </View>
-            </View>
-            <FlatList data={reportData.expenses} renderItem={renderExpenseItem} keyExtractor={(item) => `${item.type}_${item.id}`} scrollEnabled={false} />
+            </TouchableOpacity>
+            {expandedSections.expenses && (
+              <FlatList 
+                data={reportData.expenses} 
+                renderItem={renderExpenseItem} 
+                keyExtractor={(item) => `${item.type}_${item.id}`} 
+                scrollEnabled={false} 
+              />
+            )}
           </View>
           
           <View style={styles.sectionCard}>
@@ -430,7 +514,12 @@ const AnalyticsReportScreen = ({ navigation }) => {
   ); 
 }; 
 
-const styles = StyleSheet.create({ 
+const styles = StyleSheet.create({
+  sectionHeaderContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  }, 
   container: {
     flex: 1,
     backgroundColor: '#f8fafc',

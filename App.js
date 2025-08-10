@@ -3,13 +3,16 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/context/AuthContext';
 import AppNavigator from './src/navigation/AppNavigator';
+import { NavigationProvider } from './src/context/NavigationContext';
 import { StyleSheet } from 'react-native'; // Add this line
 
 export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <AppNavigator />
+                <NavigationProvider>
+          <AppNavigator />
+        </NavigationProvider>
         <StatusBar style="auto" />
       </AuthProvider>
     </SafeAreaProvider>

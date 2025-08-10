@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, Alert, StyleSheet, ActivityIndicator, ScrollView
+  View, Text, TextInput, TouchableOpacity, Alert, StyleSheet, ActivityIndicator, ScrollView, RefreshControl
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
@@ -9,6 +9,56 @@ import axiosRetry from 'axios-retry';
 const API = 'https://dankula.x10.mx/auth.php';
 const api = axios.create({ baseURL: API, headers:{ 'Content-Type':'application/json' }, timeout:15000 });
 axiosRetry(api, { retries:2, retryDelay:axiosRetry.exponentialDelay });
+
+const CarwashSummary = ({ totalWash, expense, workersPercent, netIncome, loading, error, onRefresh }) => {
+  if (loading) {
+    return (
+      <View style={styles.summaryContainer}>
+        <ActivityIndicator size="small" color="#0000ff" />
+        <Text style={styles.loadingText}>Loading report data...</Text>
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={[styles.summaryContainer, styles.errorContainer]}>
+        <Text style={styles.errorText}>Error: {error}</Text>
+        <TouchableOpacity onPress={onRefresh} style={styles.refreshButton}>
+          <Text style={styles.refreshButtonText}>Retry</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.summaryContainer}>
+      <View style={styles.summaryRow}>
+        <View style={styles.summaryItem}>
+          <Text style={styles.summaryLabel}>Total Wash</Text>
+          <Text style={styles.summaryValue}>${totalWash.toFixed(2)}</Text>
+        </View>
+        <View style={styles.summaryItem}>
+          <Text style={styles.summaryLabel}>Expenses</Text>
+          <Text style={[styles.summaryValue, styles.expenseValue]}>${expense.toFixed(2)}</Text>
+        </View>
+      </View>
+      <View style={styles.summaryRow}>
+        <View style={styles.summaryItem}>
+          <Text style={styles.summaryLabel}>Workers' Share</Text>
+          <Text style={[styles.summaryValue, styles.workersValue]}>${workersPercent.toFixed(2)}</Text>
+        </View>
+        <View style={[styles.summaryItem, styles.netIncomeItem]}>
+          <Text style={styles.netIncomeLabel}>Net Income</Text>
+          <Text style={[styles.summaryValue, styles.netIncomeValue]}>${netIncome.toFixed(2)}</Text>
+        </View>
+      </View>
+      <TouchableOpacity onPress={onRefresh} style={styles.refreshButton}>
+        <Text style={styles.refreshButtonText}>Refresh</Text>
+      </TouchableOpacity>
+    </View>
+  );
+};
 
 export default function CarwashTransactionManagement() {
   const [workers, setWorkers]     = useState([]);
@@ -19,10 +69,18 @@ export default function CarwashTransactionManagement() {
     wash_type: 'full',
     payment_method: null,
   });
-  const [loading, setLoading]     = useState(false);
+  const [loading, setLoading] = useState(false);
   const [transactions, setTransactions] = useState([]);
   const [transactionStatuses, setTransactionStatuses] = useState({});
   const [selectedBank, setSelectedBank] = useState('');
+  const [reportData, setReportData] = useState({
+    totalWash: 0,
+    expense: 0,
+    workersPercent: 0,
+    netIncome: 0,
+    loading: false,
+    error: null
+  });
   
   // Predefined payment methods
   const paymentMethods = ['Cash', 'Institution', 'Bank'];
@@ -48,6 +106,10 @@ export default function CarwashTransactionManagement() {
         if (!vRes.success) throw new Error(vRes.message || 'Failed to fetch vehicles');
         setVehicles(vRes.vehicles);
 
+        await Promise.all([
+          fetchDailyTransactions(),
+          fetchCarwashReport()
+        ]);
       } catch (e) {
         Alert.alert('Error', e.message);
       } finally {
@@ -55,7 +117,6 @@ export default function CarwashTransactionManagement() {
       }
     };
     fetchData();
-    fetchDailyTransactions();
   }, []);
 
   // Reset bank selection when payment method changes
@@ -64,6 +125,56 @@ export default function CarwashTransactionManagement() {
       setSelectedBank('');
     }
   }, [form.payment_method]);
+
+  const fetchCarwashReport = async () => {
+    try {
+      setReportData(prev => ({ ...prev, loading: true, error: null }));
+      
+      // Get today's date in YYYY-MM-DD format
+      const today = new Date().toISOString().split('T')[0];
+      
+      console.log('Fetching carwash report for:', today);
+      
+      // Use the same API call format as in CarwashReportScreen
+      const token = await AsyncStorage.getItem('token');
+      const response = await axios.post(
+        'https://dankula.x10.mx/auth.php',
+        {},
+        {
+          params: {
+            action: 'get_carwash_report',
+            from_date: today,
+            to_date: today,
+          },
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      
+      console.log('Carwash report response:', response.data);
+      
+      if (!response.data.success) {
+        throw new Error(response.data.message || 'Failed to fetch carwash report');
+      }
+      
+      // Update to use the correct response structure from the API
+      const report = response.data.report;
+      setReportData({
+        totalWash: parseFloat(report.total_wash || 0),
+        expense: parseFloat(report.expense || 0),
+        workersPercent: parseFloat(report.workers_percent || 0),
+        netIncome: parseFloat(report.net_income || 0),
+        loading: false,
+        error: null
+      });
+    } catch (error) {
+      console.error('Error in fetchCarwashReport:', error);
+      setReportData(prev => ({
+        ...prev,
+        loading: false,
+        error: error.message || 'Failed to load report data'
+      }));
+    }
+  };
 
   const handleRecord = async () => {
     const { worker_ids, vehicle_id, wash_type, payment_method } = form;
@@ -102,21 +213,65 @@ export default function CarwashTransactionManagement() {
     }
   };
 
+
+
   const fetchDailyTransactions = async () => {
     setLoading(true);
     try {
+      console.log('Fetching daily carwash transactions...');
       const res = await call('get_daily_carwash_transactions');
+      
+      // Log the structure of the response
+      console.log('API Response keys:', Object.keys(res));
+      console.log('Response has transactions array?', Array.isArray(res.transactions));
+      
+      if (res.transactions && res.transactions.length > 0) {
+        console.log('First transaction keys:', Object.keys(res.transactions[0]));
+        console.log('First transaction worker_ids:', typeof res.transactions[0].worker_ids, res.transactions[0].worker_ids);
+      }
+      
       if (!res.success) throw new Error(res.message || 'Failed to fetch daily transactions');
+      if (!res.transactions) throw new Error('No transactions data in response');
 
       const storedStatuses = await AsyncStorage.getItem('transactionStatuses');
       const statuses = storedStatuses ? JSON.parse(storedStatuses) : {};
       setTransactionStatuses(statuses);
 
-      const transactionsWithStatus = res.transactions.map(tx => ({
-        ...tx,
-        status: statuses[tx.id] || 'not received'
-      }));
+      const transactionsWithStatus = res.transactions.map(tx => {
+        try {
+          // Try to parse worker_ids if it exists and is a string
+          let workers = [];
+          if (tx.worker_ids) {
+            if (typeof tx.worker_ids === 'string') {
+              workers = JSON.parse(tx.worker_ids);
+            } else if (Array.isArray(tx.worker_ids)) {
+              workers = tx.worker_ids;
+            }
+          }
+          
+          // If worker_id exists but no workers array, create one
+          if (tx.worker_id && workers.length === 0) {
+            workers = [{ id: tx.worker_id, name: tx.worker_name || 'Unknown Worker', amount: tx.commission_amount || 0 }];
+          }
+          
+          console.log('Processing transaction:', tx.id, 'Workers:', workers);
+          
+          return {
+            ...tx,
+            status: statuses[tx.id] || 'not received',
+            workers: workers
+          };
+        } catch (error) {
+          console.error('Error processing transaction:', tx.id, error);
+          return {
+            ...tx,
+            status: statuses[tx.id] || 'not received',
+            workers: []
+          };
+        }
+      });
 
+      console.log('Processed Transactions:', transactionsWithStatus);
       setTransactions(transactionsWithStatus);
     } catch (e) {
       Alert.alert('Error', e.message);
@@ -155,9 +310,42 @@ export default function CarwashTransactionManagement() {
     }
   };
 
+  // Function to handle pull-to-refresh
+  const handleRefresh = async () => {
+    setLoading(true);
+    try {
+      await Promise.all([
+        fetchDailyTransactions(),
+        fetchCarwashReport()
+      ]);
+    } catch (error) {
+      console.error('Error refreshing data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <ScrollView style={styles.container}>
-      {loading && <ActivityIndicator size="large" color="#4CAF50" style={styles.loadingIndicator}/>}
+    <ScrollView 
+      style={styles.container}
+      refreshControl={
+        <RefreshControl
+          refreshing={loading}
+          onRefresh={handleRefresh}
+        />
+      }>
+      {loading && <ActivityIndicator size="large" color="4CAF50" style={styles.loadingIndicator}/>}
+      
+      {/* Carwash Summary Section */}
+      <CarwashSummary 
+        totalWash={reportData.totalWash}
+        expense={reportData.expense}
+        workersPercent={reportData.workersPercent}
+        netIncome={reportData.netIncome}
+        loading={reportData.loading}
+        error={reportData.error}
+        onRefresh={fetchCarwashReport}
+      />
 
       <Text style={styles.sectionTitle}>Record New Wash</Text>
 
@@ -298,11 +486,31 @@ export default function CarwashTransactionManagement() {
             <View style={styles.transactionCard}>
               <View style={styles.transactionHeader}>
                 <Text style={styles.transactionVehicle}>{tx.vehicle_type} - {tx.plate_number}</Text>
-                <Text style={styles.transactionAmount}>${parseFloat(tx.total_amount).toFixed(2)}</Text>
+                <Text style={styles.transactionAmount}>ETB {parseFloat(tx.amount).toFixed(2)}</Text>
               </View>
               <View style={styles.transactionBody}>
                 <Text style={styles.transactionDetailText}>Wash Type: {tx.wash_type}</Text>
                 <Text style={styles.transactionDetailText}>Time: {new Date(tx.transaction_date).toLocaleTimeString()}</Text>
+                {tx.worker_names && tx.worker_names.length > 0 ? (
+                  <View style={styles.workersContainer}>
+                    <Text style={styles.workersTitle}>Workers:</Text>
+                    {tx.worker_names.split(',').map((workerName, index) => {
+                      // Handle different worker data formats
+                      const workerAmount = workerName.amount || workerName.commission_amount || 0;
+                      
+                      return (
+                        <View key={`${tx.id}-${index}`} style={styles.workerRow}>
+                          <Text style={styles.workerName}>{workerName}</Text>
+                          <Text style={styles.workerAmount}>
+                            {parseFloat(workerAmount).toFixed(2)} ETB
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <Text style={styles.noWorkersText}>No worker information available</Text>
+                )}
               </View>
               <View style={styles.transactionFooter}>
                 <Text style={{
@@ -386,6 +594,121 @@ const styles = StyleSheet.create({
   choiceActive: {
     borderColor: '#FFC107', // Amber for active
     backgroundColor: '#FFF8E1', // Lighter amber background
+  },
+  workersContainer: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#EEEEEE',
+  },
+  workersTitle: {
+    fontWeight: '600',
+    color: '#555555',
+    marginBottom: 5,
+  },
+  workerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  workerName: {
+    color: '#333333',
+    fontSize: 14,
+  },
+  workerAmount: {
+    fontWeight: '600',
+    color: '#2E7D32', // Green for amounts
+    fontSize: 14,
+  },
+  noWorkersText: {
+    color: '#757575',
+    fontStyle: 'italic',
+    marginTop: 5,
+    fontSize: 13,
+  },
+  // Summary styles
+  summaryContainer: {
+    backgroundColor: '#f8f9fa',
+    borderRadius: 10,
+    padding: 15,
+    margin: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  summaryItem: {
+    flex: 1,
+    padding: 10,
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    margin: 5,
+    alignItems: 'center',
+  },
+  netIncomeItem: {
+    backgroundColor: '#e8f5e9',
+    borderWidth: 1,
+    borderColor: '#c8e6c9',
+  },
+  summaryLabel: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 5,
+  },
+  summaryValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#2c3e50',
+  },
+  expenseValue: {
+    color: '#e74c3c',
+  },
+  workersValue: {
+    color: '#f39c12',
+  },
+  netIncomeValue: {
+    color: '#27ae60',
+    fontSize: 20,
+  },
+  netIncomeLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#27ae60',
+    marginBottom: 5,
+  },
+  refreshButton: {
+    marginTop: 10,
+    padding: 8,
+    backgroundColor: '#3498db',
+    borderRadius: 5,
+    alignSelf: 'center',
+  },
+  refreshButtonText: {
+    color: '#fff',
+    textAlign: 'center',
+    fontWeight: 'bold',
+  },
+  loadingText: {
+    marginTop: 8,
+    color: '#666',
+    textAlign: 'center',
+  },
+  errorContainer: {
+    backgroundColor: '#fde8e8',
+    borderColor: '#f5c6cb',
+    borderWidth: 1,
+    padding: 10,
+  },
+  errorText: {
+    color: '#721c24',
+    marginBottom: 10,
+    textAlign: 'center',
   },
   choiceText: {
     color: '#333333',
