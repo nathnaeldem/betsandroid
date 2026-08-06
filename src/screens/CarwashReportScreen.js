@@ -6,7 +6,7 @@ import axios from 'axios';
 import moment from 'moment';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
-const API_URL = 'https://dankula.x10.mx/auth.php';
+const API_URL = 'https://betse-central.xyz/auth.php';
 
 // Reusable Collapsible Section Component
 const CollapsibleSection = ({ title, data, renderItem, count }) => {

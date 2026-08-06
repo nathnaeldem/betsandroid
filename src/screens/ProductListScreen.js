@@ -8,7 +8,8 @@ import {
   TextInput,
   Text,
   TouchableOpacity,
-  ScrollView
+  ScrollView,
+  Modal
 } from 'react-native'; 
 import { Button, Card, Icon } from 'react-native-elements'; 
 import { useAuth } from '../context/AuthContext'; 
@@ -16,7 +17,7 @@ import axios from 'axios';
 import axiosRetry from 'axios-retry'; 
 import AsyncStorage from '@react-native-async-storage/async-storage'; 
 
-const API_URL = 'https://dankula.x10.mx/auth.php'; 
+const API_URL = 'https://betse-central.xyz/auth.php'; 
 
 const productsApi = axios.create({ 
   baseURL: API_URL, 
@@ -50,6 +51,7 @@ const ProductListScreen = ({ navigation }) => {
   const [selectedCategory, setSelectedCategory] = useState('ሁሉም'); 
   const [unitsFilterMode, setUnitsFilterMode] = useState('ሁሉም');
   const [unitsThreshold, setUnitsThreshold] = useState('');
+  const [showStockWorth, setShowStockWorth] = useState(false);
 
   const fetchProducts = useCallback(async () => { 
     setLoading(true); 
@@ -174,6 +176,14 @@ const ProductListScreen = ({ navigation }) => {
     } 
   }; 
 
+  const calculateStockWorth = (product) => {
+    return (parseFloat(product.quantity) || 0) * (parseFloat(product.import_price) || 0);
+  };
+
+  const calculateTotalStockWorth = () => {
+    return products.reduce((total, p) => total + calculateStockWorth(p), 0);
+  };
+
   const renderItem = ({ item }) => ( 
     <Card containerStyle={styles.card}> 
       <View style={styles.cardHeader}> 
@@ -190,7 +200,7 @@ const ProductListScreen = ({ navigation }) => {
       <View style={styles.divider} /> 
       <View style={styles.detailsContainer}> 
         <DetailRow label="የተለያዩ ክፍሎች" value={item.quantity} /> 
-        <DetailRow label="የገባበት ዋጋ" value={`${item.import_price} ብር`} /> 
+        {user?.role !== 'user' && <DetailRow label="የገባበት ዋጋ" value={`${item.import_price} ብር`} />}
         <DetailRow label="የሽያጭ ዋጋ" value={`${item.selling_price} ብር`} /> 
         <DetailRow label="ምድብ" value={item.category} /> 
       </View> 
@@ -203,19 +213,43 @@ const ProductListScreen = ({ navigation }) => {
     </Card> 
   ); 
 
+  const renderStockWorthItem = ({ item }) => {
+    const worth = calculateStockWorth(item);
+    return (
+      <View style={styles.worthItem}>
+        <View style={styles.worthItemLeft}>
+          <Text style={styles.worthProductName} numberOfLines={1}>{item.name}</Text>
+          <Text style={styles.worthCalculation}>
+            {item.quantity} x {parseFloat(item.import_price || 0).toFixed(2)} ብር
+          </Text>
+        </View>
+        <Text style={styles.worthValue}>{worth.toFixed(2)} ብር</Text>
+      </View>
+    );
+  };
+
   return ( 
     <View style={styles.container}> 
       <View style={styles.header}> 
-        <Text style={styles.screenTitle}>የምርት ዝርዝር</Text> 
-        {user?.role === 'admin' && (
+                <Text style={styles.screenTitle}>የምርት ዝርዝር</Text> 
+        <View style={styles.headerButtons}>
           <Button 
-            icon={<Icon name="add" size={20} color="white" />} 
-            title="አዲስ" 
-            buttonStyle={styles.addButton} 
-            titleStyle={styles.buttonText} 
-            onPress={() => navigation.navigate('AddProduct')} 
+            icon={<Icon name="assessment" size={18} color="white" />} 
+            title="ዋጋ" 
+            buttonStyle={styles.worthButton} 
+            titleStyle={styles.worthButtonText} 
+            onPress={() => setShowStockWorth(true)} 
           />
-        )} 
+          {user?.role === 'admin' && (
+            <Button 
+              icon={<Icon name="add" size={20} color="white" />} 
+              title="አዲስ" 
+              buttonStyle={styles.addButton} 
+              titleStyle={styles.buttonText} 
+              onPress={() => navigation.navigate('AddProduct')} 
+            />
+          )} 
+        </View> 
       </View> 
 
       <View style={styles.searchContainer}> 
@@ -332,6 +366,36 @@ const ProductListScreen = ({ navigation }) => {
           onRefresh={fetchProducts} 
         /> 
       )} 
+      
+        {/* Stock Worth Modal */}
+      <Modal visible={showStockWorth} transparent animationType="slide" onRequestClose={() => setShowStockWorth(false)}>
+        <View style={styles.modalContainer}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>የአክሲዮን ዋጋ</Text>
+            
+            <View style={styles.totalWorthContainer}>
+              <Text style={styles.totalWorthLabel}>ጠቅላላ ዋጋ:</Text>
+              <Text style={styles.totalWorthValue}>{calculateTotalStockWorth().toFixed(2)} ብር</Text>
+            </View>
+
+            <FlatList
+              data={products.filter(p => (parseFloat(p.quantity) || 0) > 0)}
+              renderItem={renderStockWorthItem}
+              keyExtractor={(item) => item.id.toString()}
+              style={styles.worthList}
+              ListEmptyComponent={
+                <Text style={styles.emptyWorthText}>ምንም ምርት በክምችት ውስጥ የለም</Text>
+              }
+            />
+
+            <Button
+              title="ዝጋ"
+              onPress={() => setShowStockWorth(false)}
+              buttonStyle={styles.modalCloseButton}
+            />
+          </View>
+        </View>
+      </Modal>
     </View> 
   ); 
 }; 
@@ -542,6 +606,104 @@ const styles = StyleSheet.create({
     marginTop: 10, 
     textAlign: 'center', 
   }, 
+    headerButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  worthButton: {
+    backgroundColor: '#6c5ce7',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 40,
+    marginRight: 8,
+  },
+  worthButtonText: {
+    fontWeight: '600',
+    fontSize: 13,
+  },
+  modalContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+  },
+  modalContent: {
+    backgroundColor: 'white',
+    padding: 20,
+    borderRadius: 12,
+    width: '90%',
+    maxHeight: '80%',
+    alignItems: 'center',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginBottom: 15,
+    color: '#2d3436',
+  },
+  totalWorthContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    width: '100%',
+    backgroundColor: '#e8f5e9',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 15,
+  },
+  totalWorthLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#2d3436',
+  },
+  totalWorthValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#27ae60',
+  },
+  worthList: {
+    width: '100%',
+    maxHeight: 400,
+  },
+  worthItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  worthItemLeft: {
+    flex: 1,
+    marginRight: 10,
+  },
+  worthProductName: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#2d3436',
+  },
+  worthCalculation: {
+    fontSize: 11,
+    color: '#95a5a6',
+    marginTop: 2,
+  },
+  worthValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#6c5ce7',
+  },
+  emptyWorthText: {
+    textAlign: 'center',
+    color: '#636e72',
+    marginTop: 20,
+    fontSize: 14,
+  },
+  modalCloseButton: {
+    marginTop: 15,
+    backgroundColor: '#0984e3',
+    width: 120,
+  },
 });
 
 export default ProductListScreen;

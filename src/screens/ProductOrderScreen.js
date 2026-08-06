@@ -6,7 +6,7 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Picker } from '@react-native-picker/picker';
 
-const API_URL = 'https://dankula.x10.mx/auth.php';
+const API_URL = 'https://betse-central.xyz/auth.php';
 
 const ProductOrderScreen = ({ navigation, route }) => {
   const { user } = useAuth();

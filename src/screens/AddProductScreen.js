@@ -16,7 +16,7 @@ import axios from 'axios';
 import axiosRetry from 'axios-retry';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const API_URL = 'https://dankula.x10.mx/auth.php';
+const API_URL = 'https://betse-central.xyz/auth.php';
 
 const productApi = axios.create({
   baseURL: API_URL,

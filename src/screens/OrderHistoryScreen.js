@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { View, FlatList, StyleSheet, ActivityIndicator, Text, TouchableOpacity, Alert } from 'react-native';
+import { View, SectionList, StyleSheet, ActivityIndicator, Text, TouchableOpacity, Alert } from 'react-native';
 import { Card, Button, Icon } from 'react-native-elements';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import moment from 'moment';
 
-const API_URL = 'https://dankula.x10.mx/auth.php';
+const API_URL = 'https://betse-central.xyz/auth.php';
 
 const OrderHistoryScreen = ({ navigation }) => {
   const { user } = useAuth();
@@ -64,6 +64,40 @@ const OrderHistoryScreen = ({ navigation }) => {
     }
   };
 
+  const handleDelete = async (orderId) => {
+    Alert.alert(
+      'Confirm Delete',
+      'Are you sure you want to delete this order?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const token = await AsyncStorage.getItem('token');
+              await axios.post(
+                API_URL,
+                { action: 'deleteOrder', order_id: orderId },
+                {
+                  headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                  }
+                }
+              );
+              fetchOrders();
+              Alert.alert('Success', 'Order deleted successfully');
+            } catch (error) {
+              console.error('Delete error:', error);
+              Alert.alert('Error', error.response?.data?.message || 'Failed to delete order');
+            }
+          }
+        }
+      ]
+    );
+  };
+
   const handlePay = (order) => {
     navigation.navigate('PayOrder', { order });
   };
@@ -87,10 +121,12 @@ const OrderHistoryScreen = ({ navigation }) => {
         <Text style={styles.detailValue}>{item.quantity}</Text>
       </View>
       
-      <View style={styles.detailRow}>
-        <Text style={styles.detailLabel}>Order Price:</Text>
-        <Text style={styles.detailValue}>{item.ordered_price} ብር</Text>
-      </View>
+      {user?.role !== 'user' && (
+        <View style={styles.detailRow}>
+          <Text style={styles.detailLabel}>Order Price:</Text>
+          <Text style={styles.detailValue}>{item.ordered_price} ብር</Text>
+        </View>
+      )}
       
       <View style={styles.detailRow}>
         <Text style={styles.detailLabel}>Selling Price:</Text>
@@ -122,29 +158,63 @@ const OrderHistoryScreen = ({ navigation }) => {
         </Text>
       )}
       
-      <View style={styles.buttonContainer}>
-        {item.status === 'ordered' && (
-          <Button
-            title="Receive"
-            buttonStyle={styles.receiveButton}
-            onPress={() => handleReceive(item.id)}
-          />
-        )}
-        
-        {item.unpaid_amount > 0 && item.status === 'received' && (
-          <Button
-            title="Pay Credit"
-            buttonStyle={styles.payButton}
-            onPress={() => handlePay(item)}
-          />
-        )}
-      </View>
+      {user?.role !== 'user' && (
+        <View style={styles.buttonContainer}>
+          {item.status === 'ordered' && (
+            <>
+              <Button
+                title="Receive"
+                buttonStyle={styles.receiveButton}
+                onPress={() => handleReceive(item.id)}
+              />
+              <Button
+                title="Delete"
+                buttonStyle={styles.deleteButton}
+                titleStyle={styles.deleteButtonText}
+                onPress={() => handleDelete(item.id)}
+              />
+            </>
+          )}
+          
+          {item.unpaid_amount > 0 && item.status === 'received' && (
+            <Button
+              title="Pay Credit"
+              buttonStyle={styles.payButton}
+              onPress={() => handlePay(item)}
+            />
+          )}
+        </View>
+      )}
     </Card>
   );
+
+  const groupOrdersByDate = (ordersList) => {
+    const today = moment().startOf('day');
+    const yesterday = moment().subtract(1, 'day').startOf('day');
+    const groups = {};
+
+    ordersList.forEach(order => {
+      const orderDate = moment(order.created_at).startOf('day');
+      let key;
+      if (orderDate.isSame(today)) {
+        key = 'Today';
+      } else if (orderDate.isSame(yesterday)) {
+        key = 'Yesterday';
+      } else {
+        key = orderDate.format('MMM D, YYYY');
+      }
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(order);
+    });
+
+    return Object.entries(groups).map(([title, data]) => ({ title, data }));
+  };
 
   const filteredOrders = orders.filter(order => 
     statusFilter === 'all' || order.status === statusFilter
   );
+
+  const groupedOrders = groupOrdersByDate(filteredOrders);
 
   return (
     <View style={styles.container}>
@@ -182,13 +252,20 @@ const OrderHistoryScreen = ({ navigation }) => {
       ) : filteredOrders.length === 0 ? (
         <Text style={styles.emptyText}>No orders found</Text>
       ) : (
-        <FlatList
-          data={filteredOrders}
+        <SectionList
+          sections={groupedOrders}
           renderItem={renderItem}
+          renderSectionHeader={({ section: { title } }) => (
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionHeaderText}>{title}</Text>
+              <View style={styles.sectionHeaderLine} />
+            </View>
+          )}
           keyExtractor={item => item.id.toString()}
           contentContainerStyle={styles.listContent}
           refreshing={loading}
           onRefresh={fetchOrders}
+          stickySectionHeadersEnabled={false}
         />
       )}
     </View>
@@ -295,6 +372,15 @@ const styles = StyleSheet.create({
     flex: 1,
     marginLeft: 5,
   },
+  deleteButton: {
+    backgroundColor: '#e74c3c',
+    borderRadius: 8,
+    flex: 1,
+    marginLeft: 5,
+  },
+  deleteButtonText: {
+    fontSize: 14,
+  },
   loader: {
     flex: 1,
     justifyContent: 'center',
@@ -308,6 +394,23 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingBottom: 20,
+  },
+  sectionHeader: {
+    paddingHorizontal: 15,
+    paddingTop: 16,
+    paddingBottom: 8,
+  },
+  sectionHeaderText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#64748b',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 6,
+  },
+  sectionHeaderLine: {
+    height: 1,
+    backgroundColor: '#e2e8f0',
   },
 });
 

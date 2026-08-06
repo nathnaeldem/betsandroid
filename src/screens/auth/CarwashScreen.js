@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import axiosRetry from 'axios-retry';
 
-const API = 'https://dankula.x10.mx/auth.php';
+const API = 'https://betse-central.xyz/auth.php';
 const api = axios.create({ baseURL: API, headers:{ 'Content-Type':'application/json' }, timeout:15000 });
 axiosRetry(api, { retries:2, retryDelay:axiosRetry.exponentialDelay });
 
@@ -138,7 +138,7 @@ export default function CarwashTransactionManagement() {
       // Use the same API call format as in CarwashReportScreen
       const token = await AsyncStorage.getItem('token');
       const response = await axios.post(
-        'https://dankula.x10.mx/auth.php',
+        'https://betse-central.xyz/auth.php',
         {},
         {
           params: {

@@ -23,7 +23,7 @@ axiosRetry(axios, {
 });
 
 // Define the API URL directly in the component
-const API_URL = 'https://dankula.x10.mx/auth.php';
+const API_URL = 'https://betse-central.xyz/auth.php';
 
 const InstSpendingScreen = () => {
   const { user } = useAuth();

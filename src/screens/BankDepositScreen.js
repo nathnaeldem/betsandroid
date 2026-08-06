@@ -16,7 +16,7 @@ axiosRetry(axios, {
     axiosRetry.isNetworkError(error) || axiosRetry.isRetryableError(error)
 });
 
-const API_URL = 'https://dankula.x10.mx/auth.php';
+const API_URL = 'https://betse-central.xyz/auth.php';
 
 const BankDepositScreen = () => {
   const { user } = useAuth();
@@ -202,6 +202,8 @@ const BankDepositScreen = () => {
             onPress={handleSubmit}
             buttonStyle={styles.submitButton}
             titleStyle={styles.submitButtonTitle}
+            disabledStyle={styles.submitButtonDisabled}
+            disabledTitleStyle={styles.submitButtonTitleDisabled}
             disabled={loading || !amount || parseFloat(amount) <= 0}
             icon={<MaterialIcons name="save" size={20} color="#fff" style={{ marginRight: 5 }} />}
           />
@@ -311,6 +313,14 @@ const styles = StyleSheet.create({
   submitButtonTitle: {
     fontSize: 18,
     fontWeight: 'bold',
+  },
+  submitButtonDisabled: {
+    backgroundColor: '#cbd5e1',
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  submitButtonTitleDisabled: {
+    color: '#94a3b8',
   },
   overlay: {
     backgroundColor: 'rgba(255, 255, 255, 0.9)',

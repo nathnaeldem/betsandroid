@@ -15,7 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import { MaterialIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const API_URL = 'https://dankula.x10.mx/auth.php';
+const API_URL = 'https://betse-central.xyz/auth.php';
 
 // Bank options
 const banks = ['CBE', 'Awash', 'Dashen', 'Abyssinia', 'Birhan', 'Telebirr', 'Check'];
@@ -37,6 +37,8 @@ const [categories, setCategories] = useState([]);
 const [selectedCategory, setSelectedCategory] = useState('all');
 const [loadingLowStock, setLoadingLowStock] = useState(false);
 const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+  const [payingId, setPayingId] = useState(null);
+  const [successId, setSuccessId] = useState(null);
 
 // New function to fetch low stock products
 const fetchLowStockProducts = async (categoryId = null) => {
@@ -54,6 +56,10 @@ const fetchLowStockProducts = async (categoryId = null) => {
       })
     });
 
+    if (response.status === 401) {
+      await logout();
+      return;
+    }
     const data = await response.json();
     if (data.success) {
       setLowStockProducts(data.products);
@@ -75,6 +81,10 @@ const fetchCategories = async () => {
       }
     });
     
+    if (response.status === 401) {
+      await logout();
+      return;
+    }
     const data = await response.json();
     if (data.success) {
       setCategories(data.data);
@@ -125,6 +135,10 @@ useEffect(() => {
         },
       });
     
+      if (response.status === 401) {
+        await logout();
+        return;
+      }
       if (!response.ok) {
         throw new Error(`Server error: ${response.status}`);
       }
@@ -159,7 +173,7 @@ useEffect(() => {
     } finally {
       setLoadingUnpaid(false);
     }
-  }, [user]);
+  }, [user, logout]);
 
   useEffect(() => {
     fetchUnpaidTransactions();
@@ -192,6 +206,10 @@ useEffect(() => {
         body: JSON.stringify(paymentData),
       });
 
+      if (response.status === 401) {
+        await logout();
+        return false;
+      }
       if (response.ok) {
         const result = await response.json();
         if (result && result.success) {
@@ -249,13 +267,18 @@ const errorText = await response.text();
       return;
     }
     setPartialErrors((prev) => ({ ...prev, [transactionId]: null }));
+    setPayingId(transactionId);
 
     const paymentMethod = paymentMethods[transactionId] || 'cash';
     const bankName = paymentMethod === 'bank' ? selectedBanks[transactionId] : null;
 
     const success = await handlePayUnpaid(transactionId, amount, paymentMethod, bankName);
+    setPayingId(null);
+
     if (success) {
-        setPartialAmounts((prev) => ({ ...prev, [transactionId]: '' }));
+      setPartialAmounts((prev) => ({ ...prev, [transactionId]: '' }));
+      setSuccessId(transactionId);
+      setTimeout(() => setSuccessId(null), 1500);
     }
   };
 
@@ -343,28 +366,6 @@ const errorText = await response.text();
             {user?.role === 'admin' ? (
               <>
                 <Button
-                  title="Place Product Order"
-                  buttonStyle={styles.orderButton}
-                  titleStyle={styles.buttonTitle}
-                  icon={<MaterialIcons name="add-shopping-cart" size={22} color="white" style={styles.icon} />}
-                  onPress={() => navigation.navigate('ProductOrder')}
-                />
-                <Button
-                  title="New Transactions"
-                  buttonStyle={styles.newTransactionButton}
-                  titleStyle={styles.buttonTitle}
-                  icon={<MaterialIcons name="receipt" size={22} color="white" style={styles.icon} />}
-                  onPress={() => navigation.navigate('NewTransactions')}
-                />
-                <Button
-                  title="Order History"
-                  buttonStyle={styles.orderHistoryButton}
-                  titleStyle={styles.buttonTitle}
-                  icon={<MaterialIcons name="history" size={22} color="white" style={styles.icon} />}
-                  onPress={() => navigation.navigate('OrderHistory')}
-                />
-                
-                <Button
                   title="Manage Products"
                   buttonStyle={styles.primaryButton}
                   titleStyle={styles.buttonTitle}
@@ -413,50 +414,7 @@ const errorText = await response.text();
                   icon={<MaterialIcons name="insert-chart" size={22} color="white" style={styles.icon} />}
                   onPress={() => navigation.navigate('Reports')}
                 />
-                <RNText style={{ textAlign: 'center', fontSize: 18, fontWeight: 'bold' }}>ላቭያጆ</RNText>
                 <Button
-                  title="Vehicle Management"
-                  buttonStyle={styles.vehicleButton}
-                  titleStyle={styles.buttonTitle}
-                  icon={<MaterialIcons name="directions-car" size={22} color="white" style={styles.icon} />}
-                  onPress={() => navigation.navigate('AdminVehicleManagement')}
-                />
-                <Button
-                  title="Car wash"
-                  buttonStyle={styles.carWashButton}
-                  titleStyle={styles.buttonTitle}
-                  icon={<MaterialIcons name="local-car-wash" size={22} color="white" style={styles.icon} />}
-                  onPress={() => navigation.navigate('CarWashScreen')}
-                />
-                <Button
-                  title="Record Car Wash Spending"
-                  buttonStyle={styles.carWashSpendingButton}
-                  titleStyle={styles.buttonTitle}
-                  icon={<MaterialIcons name="car-repair" size={22} color="white" style={styles.icon} />}
-                  onPress={() => navigation.navigate('CarWashSpendingScreen')}
-                />
-                 <Button
-                  title="Institutional Spending"
-                  buttonStyle={styles.carWashSpendingButton}
-                  titleStyle={styles.buttonTitle}
-                  icon={<MaterialIcons name="car-repair" size={22} color="white" style={styles.icon} />}
-                  onPress={() => navigation.navigate('InstitutionalSpending')}
-                />
-                <Button
-                  title="Car wash Report"
-                  buttonStyle={styles.commissionButton}
-                  titleStyle={styles.buttonTitle}
-                  icon={<MaterialIcons name="leaderboard" size={22} color="white" style={styles.icon} />}
-                  onPress={() => navigation.navigate('CarwashReportScreen')}
-                />
-                <Button
-                  title="workers credit"
-                  buttonStyle={styles.analyticsButton}
-                  titleStyle={styles.buttonTitle}
-                 icon={<MaterialIcons name="credit-card" size={22} color="white" style={styles.icon} />}
-                  onPress={() => navigation.navigate('WorkersCredit')}
-                />
-                                <Button
                   title="User Management"
                   buttonStyle={styles.adminButton}
                   titleStyle={styles.buttonTitle}
@@ -542,6 +500,17 @@ const errorText = await response.text();
         />
       </ScrollView>
 
+      {/* Payment Loading Overlay */}
+      <Modal visible={!!payingId} transparent animationType="fade">
+        <View style={styles.overlayContainer}>
+          <View style={styles.overlayCard}>
+            <ActivityIndicator size="large" color="#4f46e5" />
+            <RNText style={styles.overlayText}>Processing Payment...</RNText>
+            <RNText style={styles.overlaySubtext}>Please wait</RNText>
+          </View>
+        </View>
+      </Modal>
+
       <Modal visible={showUnpaid} transparent animationType="slide" onRequestClose={() => setShowUnpaid(false)}>
         <View style={styles.modalContainer}>
           <View style={styles.modalContent}>
@@ -558,11 +527,12 @@ const errorText = await response.text();
                     error={partialErrors[tx.id]}
                     paymentMethod={paymentMethods[tx.id] || 'cash'}
                     selectedBank={selectedBanks[tx.id] || 'CBE'}
+                    isPaying={payingId === tx.id}
+                    isSuccess={successId === tx.id}
                     onAmountChange={(text) => {
                       setPartialAmounts((prev) => ({ ...prev, [tx.id]: text }));
                       setPartialErrors((prev) => ({ ...prev, [tx.id]: null }));
                     }}
-                    onPayFull={() => handlePayFull(tx.id, tx.unpaid_amount)}
                     onPayPartial={() => handlePayPartial(tx.id, tx.unpaid_amount)}
                     onPaymentMethodChange={(method) => updatePaymentMethod(tx.id, method)}
                     onBankChange={(bank) => updateSelectedBank(tx.id, bank)}
@@ -673,51 +643,86 @@ const UnpaidTransactionCard = ({
   paymentMethod, 
   selectedBank,
   onAmountChange, 
-  onPayFull, 
   onPayPartial,
   onPaymentMethodChange,
-  onBankChange
+  onBankChange,
+  isPaying,
+  isSuccess
 }) => {
+  const [nameExpanded, setNameExpanded] = useState(false);
+  const dateObj = new Date(transaction.transaction_date);
+  const formattedDate = dateObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const formattedTime = dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  const fullName = transaction.customer_name || 'Unknown Customer';
+  const isLong = fullName.length > 22;
+
   return (
     <View style={styles.unpaidCard}>
+      {/* Customer Name - full width at top */}
+      <TouchableOpacity
+        style={styles.nameRow}
+        onPress={() => isLong && setNameExpanded(!nameExpanded)}
+        activeOpacity={isLong ? 0.7 : 1}
+        disabled={!isLong}
+      >
+        <RNText style={styles.customerNameTop} numberOfLines={nameExpanded ? 0 : 1}>
+          {fullName}
+        </RNText>
+        {isLong && !nameExpanded && (
+          <RNText style={styles.nameHint}>..</RNText>
+        )}
+      </TouchableOpacity>
+
+      {/* Header: Avatar + Date + Badge */}
       <View style={styles.cardHeader}>
-        <RNText style={styles.customerName}>{transaction.customer_name || 'Unknown Customer'}</RNText>
-        <RNText style={styles.transactionDate}>
-          {new Date(transaction.transaction_date).toLocaleDateString()}
-        </RNText>
+        <View style={styles.cardHeaderLeft}>
+          <View style={styles.avatarCircle}>
+            <RNText style={styles.avatarText}>
+              {fullName.charAt(0).toUpperCase()}
+            </RNText>
+          </View>
+          <RNText style={styles.transactionDate}>
+            {formattedDate} · {formattedTime}
+          </RNText>
+        </View>
+        <View style={styles.amountBadge}>
+          <RNText style={styles.amountBadgeLabel}>DUE</RNText>
+          <RNText style={styles.amountBadgeValue}>
+            ETB {parseFloat(transaction.unpaid_amount || 0).toFixed(2)}
+          </RNText>
+        </View>
       </View>
-      <View style={styles.cardBody}>
-        <RNText style={styles.amountLabel}>Amount Due</RNText>
-        <RNText style={styles.unpaidAmount}>
-          ETB {parseFloat(transaction.unpaid_amount || 0).toFixed(2)}
-        </RNText>
-      </View>
-      
-      {/* Payment Method Selection */}
+
+      {/* Purchased Items */}
+      {transaction.items && transaction.items.length > 0 && (
+        <View style={styles.itemsContainer}>
+          {transaction.items.map((detail, index) => (
+            <View key={index} style={styles.itemRow}>
+              <RNText style={styles.itemName} numberOfLines={1}>
+                {detail.product_name || `Product #${detail.product_id}`}
+              </RNText>
+              <RNText style={styles.itemDetails}>
+                {detail.quantity} × ETB {parseFloat(detail.unit_price || 0).toFixed(2)}
+              </RNText>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {/* Payment Method Toggle */}
       <View style={styles.paymentMethodContainer}>
-        <RNText style={styles.sectionTitle}>Payment Method:</RNText>
-        <View style={styles.radioContainer}>
+        <View style={styles.segmentedControl}>
           <TouchableOpacity
-            style={[
-              styles.paymentMethodButton,
-              paymentMethod === 'cash' && styles.selectedMethod
-            ]}
+            style={[styles.segment, paymentMethod === 'cash' && styles.segmentActive]}
             onPress={() => onPaymentMethodChange('cash')}
           >
-            <RNText style={paymentMethod === 'cash' ? styles.selectedMethodText : styles.methodText}>
-              Cash
-            </RNText>
+            <RNText style={[styles.segmentText, paymentMethod === 'cash' && styles.segmentTextActive]}>Cash</RNText>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[
-              styles.paymentMethodButton,
-              paymentMethod === 'bank' && styles.selectedMethod
-            ]}
+            style={[styles.segment, paymentMethod === 'bank' && styles.segmentActive]}
             onPress={() => onPaymentMethodChange('bank')}
           >
-            <RNText style={paymentMethod === 'bank' ? styles.selectedMethodText : styles.methodText}>
-              Bank
-            </RNText>
+            <RNText style={[styles.segmentText, paymentMethod === 'bank' && styles.segmentTextActive]}>Bank</RNText>
           </TouchableOpacity>
         </View>
       </View>
@@ -725,22 +730,18 @@ const UnpaidTransactionCard = ({
       {/* Bank Selection */}
       {paymentMethod === 'bank' && (
         <View style={styles.bankSelectionContainer}>
-          <RNText style={styles.sectionTitle}>Select Bank:</RNText>
           <ScrollView 
             horizontal 
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.bankScrollContainer}
           >
-            {banks.map((bank, index) => (
+            {banks.map((bank) => (
               <TouchableOpacity
-                key={index}
-                style={[
-                  styles.bankButton,
-                  selectedBank === bank && styles.selectedBank
-                ]}
+                key={bank}
+                style={[styles.bankChip, selectedBank === bank && styles.bankChipActive]}
                 onPress={() => onBankChange(bank)}
               >
-                <RNText style={selectedBank === bank ? styles.selectedBankText : styles.bankText}>
+                <RNText style={[styles.bankChipText, selectedBank === bank && styles.bankChipTextActive]}>
                   {bank}
                 </RNText>
               </TouchableOpacity>
@@ -748,38 +749,39 @@ const UnpaidTransactionCard = ({
           </ScrollView>
         </View>
       )}
-      
-      {/* Payment Amount Input */}
-      <View style={styles.inputContainer}>
-        <RNText style={styles.currencySymbol}>ETB</RNText>
-        <TextInput
-          style={styles.input}
-          keyboardType="numeric"
-          placeholder="Enter amount"
-          placeholderTextColor="#888"
-          value={amount}
-          onChangeText={onAmountChange}
-        />
+
+      {/* Payment Input + Button Row */}
+      <View style={styles.paymentRow}>
+        <View style={styles.inputContainer}>
+          <RNText style={styles.currencySymbol}>ETB</RNText>
+          <TextInput
+            style={styles.input}
+            keyboardType="numeric"
+            placeholder="0.00"
+            placeholderTextColor="#cbd5e1"
+            value={amount}
+            onChangeText={onAmountChange}
+          />
+        </View>
+        <TouchableOpacity
+          style={[styles.payButton, isPaying && styles.payButtonLoading]}
+          onPress={onPayPartial}
+          activeOpacity={0.85}
+          disabled={isPaying}
+        >
+          {isPaying ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : isSuccess ? (
+            <MaterialIcons name="check-circle" size={20} color="#fff" />
+          ) : (
+            <MaterialIcons name="arrow-forward" size={20} color="#fff" />
+          )}
+          <RNText style={styles.payButtonText}>
+            {isPaying ? 'Paying...' : isSuccess ? 'Paid!' : 'Pay'}
+          </RNText>
+        </TouchableOpacity>
       </View>
       {error && <RNText style={styles.paymentError}>{error}</RNText>}
-      
-      {/* Action Buttons */}
-      <View style={styles.cardActions}>
-        <TouchableOpacity
-          style={[styles.actionButton, styles.partialButton]}
-          onPress={onPayPartial}
-        >
-          <MaterialIcons name="payment" size={20} color="#fff" />
-          <RNText style={styles.actionButtonText}>Pay Partial</RNText>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.actionButton, styles.payButton]}
-          onPress={onPayFull}
-        >
-          <MaterialIcons name="done-all" size={20} color="#fff" />
-          <RNText style={styles.actionButtonText}>Pay Full</RNText>
-        </TouchableOpacity>
-      </View>
     </View>
   );
 };
@@ -1066,113 +1068,255 @@ const styles = StyleSheet.create({
     marginVertical: 20,
   },
   unpaidCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
+    backgroundColor: '#fefefe',
+    borderRadius: 16,
     padding: 16,
-    marginBottom: 16,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#e8ecf0',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  customerNameTop: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#0f172a',
+    flex: 1,
+  },
+  nameHint: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#94a3b8',
+    marginLeft: 2,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-    paddingBottom: 12,
-    marginBottom: 12,
+    marginBottom: 14,
   },
-  customerName: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#2c3e50',
+  cardHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 12,
+  },
+  avatarCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#f0f4ff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  avatarText: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#4f46e5',
   },
   transactionDate: {
     fontSize: 13,
-    color: '#7f8c8d',
+    color: '#94a3b8',
   },
-  cardBody: {
+  amountBadge: {
+    backgroundColor: '#fef2f2',
+    borderRadius: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
     alignItems: 'center',
-    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#fecaca',
   },
-  amountLabel: {
-    fontSize: 14,
-    color: '#95a5a6',
-    marginBottom: 4,
+  amountBadgeLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#ef4444',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
   },
-  unpaidAmount: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#e74c3c',
+  amountBadgeValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#dc2626',
+    marginTop: 1,
   },
-  cardActions: {
+  itemsContainer: {
+    marginBottom: 14,
+    paddingTop: 10,
+    paddingBottom: 4,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+  },
+  itemRow: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-  },
-  actionButton: {
-    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 8,
+    paddingVertical: 4,
+  },
+  itemName: {
+    fontSize: 13,
+    color: '#475569',
     flex: 1,
-  },
-  actionButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-    marginLeft: 8,
-  },
-  payButton: {
-    backgroundColor: '#27ae60',
-    marginLeft: 8,
-  },
-  partialButton: {
-    backgroundColor: '#f39c12',
     marginRight: 8,
   },
-  paymentInput:{
-    height: 40,
-    borderColor: 'gray',
-    borderWidth: 1,
-    marginBottom: 10,
-    padding: 10,
+  itemDetails: {
+    fontSize: 13,
+    color: '#94a3b8',
   },
-  paymentLabel: {
-    fontSize: 16,
-    marginBottom: 8,
-    color: '#2d3436',
+  paymentMethodContainer: {
+    marginBottom: 12,
+  },
+  segmentedControl: {
+    flexDirection: 'row',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 10,
+    padding: 3,
+  },
+  segment: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    borderRadius: 8,
+  },
+  segmentActive: {
+    backgroundColor: '#ffffff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  segmentText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#94a3b8',
+  },
+  segmentTextActive: {
+    color: '#0f172a',
+    fontWeight: '600',
+  },
+  bankSelectionContainer: {
+    marginBottom: 12,
+  },
+  bankScrollContainer: {
+    paddingVertical: 2,
+  },
+  bankChip: {
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginRight: 8,
+    backgroundColor: '#f8fafc',
+  },
+  bankChipActive: {
+    backgroundColor: '#4f46e5',
+    borderColor: '#4f46e5',
+  },
+  bankChipText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#64748b',
+  },
+  bankChipTextActive: {
+    color: '#ffffff',
+  },
+  paymentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   inputContainer: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    marginBottom: 15,
-    backgroundColor: '#fff',
+    borderColor: '#e2e8f0',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    backgroundColor: '#f8fafc',
+    height: 46,
   },
   currencySymbol: {
-    fontSize: 18,
-    marginRight: 5,
-    color: '#2d3436',
-    minWidth: 40,
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#94a3b8',
+    marginRight: 6,
   },
   input: {
     flex: 1,
-    height: 40,
+    height: 46,
     fontSize: 16,
-    color: '#2d3436',
+    fontWeight: '500',
+    color: '#0f172a',
+  },
+  payButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#10b981',
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    marginLeft: 10,
+    shadowColor: '#10b981',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  payButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 15,
+    marginLeft: 4,
+  },
+  payButtonLoading: {
+    backgroundColor: '#6ee7b7',
+    shadowOpacity: 0,
+    elevation: 0,
   },
   paymentError: {
-    color: '#e74c3c',
-    marginBottom: 10,
+    color: '#ef4444',
+    fontSize: 13,
+    marginTop: 8,
     textAlign: 'center',
-    minHeight: 24,
+  },
+  overlayContainer: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  overlayCard: {
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    padding: 32,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 24,
+    elevation: 10,
+  },
+  overlayText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginTop: 20,
+  },
+  overlaySubtext: {
+    fontSize: 14,
+    color: '#94a3b8',
+    marginTop: 6,
   },
   cancelButton: {
     backgroundColor: '#e74c3c',
@@ -1253,6 +1397,28 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     marginBottom: 5,
     color: '#2d3436',
+  },
+  itemsContainer: {
+    marginBottom: 12,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#f0f0f0',
+  },
+  itemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 3,
+  },
+  itemName: {
+    fontSize: 11,
+    color: '#636e72',
+    flex: 1,
+    marginRight: 8,
+  },
+  itemDetails: {
+    fontSize: 11,
+    color: '#95a5a6',
   },
   // Add to existing styles
 alertSection: {

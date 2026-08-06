@@ -14,7 +14,7 @@ import axios from 'axios';
 import axiosRetry from 'axios-retry';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const API_URL = 'https://dankula.x10.mx/auth.php';
+const API_URL = 'https://betse-central.xyz/auth.php';
 
 const productDetailApi = axios.create({
   baseURL: API_URL,
@@ -247,17 +247,19 @@ const ProductDetailScreen = ({ route, navigation }) => {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Finance Info</Text>
 
-            <View style={styles.infoRow}>
-              <Icon
-                name="credit-card"
-                type="font-awesome"
-                size={18}
-                color="#34495e"
-                containerStyle={styles.iconSpacing}
-              />
-              <Text style={styles.label}>የመግቢያ ዋጋ:</Text>
-              <Text style={styles.value}>ETB{product.import_price}</Text>
-            </View>
+            {user?.role !== 'user' && (
+              <View style={styles.infoRow}>
+                <Icon
+                  name="credit-card"
+                  type="font-awesome"
+                  size={18}
+                  color="#34495e"
+                  containerStyle={styles.iconSpacing}
+                />
+                <Text style={styles.label}>የመግቢያ ዋጋ:</Text>
+                <Text style={styles.value}>ETB{product.import_price}</Text>
+              </View>
+            )}
 
             <View style={styles.infoRow}>
               <Icon
@@ -271,25 +273,27 @@ const ProductDetailScreen = ({ route, navigation }) => {
               <Text style={styles.value}>ETB{product.selling_price}</Text>
             </View>
 
-            <View style={styles.infoRow}>
-              <Icon
-                name="chart-line"
-                type="font-awesome-5"
-                size={18}
-                color="#34495e"
-                containerStyle={styles.iconSpacing}
-              />
-              <Text style={styles.label}>ትርፍ:</Text>
-              <Text style={styles.value}>
-                ETB{(product.selling_price - product.import_price).toFixed(2)} (
-                {(
-                  ((product.selling_price - product.import_price) /
-                    product.import_price) *
-                  100
-                ).toFixed(2)}
-                %)
-              </Text>
-            </View>
+            {user?.role !== 'user' && (
+              <View style={styles.infoRow}>
+                <Icon
+                  name="chart-line"
+                  type="font-awesome-5"
+                  size={18}
+                  color="#34495e"
+                  containerStyle={styles.iconSpacing}
+                />
+                <Text style={styles.label}>ትርፍ:</Text>
+                <Text style={styles.value}>
+                  ETB{(product.selling_price - product.import_price).toFixed(2)} (
+                  {(
+                    ((product.selling_price - product.import_price) /
+                      product.import_price) *
+                    100
+                  ).toFixed(2)}
+                  %)
+                </Text>
+              </View>
+            )}
           </View>
 
           <Card.Divider />

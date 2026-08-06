@@ -10,7 +10,7 @@ import axios from 'axios';
 import axiosRetry from 'axios-retry';
 import { ListItem, Icon } from 'react-native-elements';
 
-const API_URL = 'https://dankula.x10.mx/auth.php';
+const API_URL = 'https://betse-central.xyz/auth.php';
 const screenWidth = Dimensions.get('window').width;
 const api = axios.create({
   baseURL: API_URL,

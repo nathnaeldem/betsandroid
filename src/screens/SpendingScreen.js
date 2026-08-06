@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, Alert } from 'react-native'; // Added Alert
+import { View, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, Alert, Platform } from 'react-native'; // Added Alert
 import { Text, Button, Input, Overlay } from 'react-native-elements';
 import { MaterialIcons } from '@expo/vector-icons';
 import axios from 'axios';
@@ -8,6 +8,7 @@ import DropdownPicker from 'react-native-dropdown-picker';
 import { useAuth } from '../context/AuthContext';
 import axiosRetry from 'axios-retry'; // Import axios-retry
 import { Picker } from '@react-native-picker/picker';
+import DateTimePicker from '@react-native-community/datetimepicker';
 
 // Configure axios-retry for this component's API calls
 // You could also set this up globally in a dedicated axios instance file if you have one.
@@ -23,7 +24,7 @@ axiosRetry(axios, {
 });
 
 // Define the API URL directly in the component
-const API_URL = 'https://dankula.x10.mx/auth.php';
+const API_URL = 'https://betse-central.xyz/auth.php';
 
 const SpendingScreen = () => {
   const { user } = useAuth();
@@ -35,6 +36,8 @@ const SpendingScreen = () => {
   const [bankName, setBankName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [spendingDate, setSpendingDate] = useState(new Date());
+  const [showDatePicker, setShowDatePicker] = useState(false);
 
   // Dropdown picker state
   const [openCategoryPicker, setOpenCategoryPicker] = useState(false);
@@ -95,7 +98,8 @@ const SpendingScreen = () => {
         reason,
         comment,
         payment_method: paymentMethod,
-        bank_name: paymentMethod === 'bank' ? bankName : null
+        bank_name: paymentMethod === 'bank' ? bankName : null,
+        transaction_date: spendingDate.toISOString().slice(0, 19).replace('T', ' ')
       };
 
       const response = await axios.post(
@@ -117,6 +121,7 @@ const SpendingScreen = () => {
         setComment('');
         setPaymentMethod('cash');
         setBankName('');
+        setSpendingDate(new Date());
         Alert.alert('Success', 'Spending recorded successfully!'); // Changed from alert to Alert.alert
       } else {
         // If the API returns success: false, it's a server-side validation/business logic error, not a network error.
@@ -185,6 +190,31 @@ const SpendingScreen = () => {
             inputContainerStyle={styles.inputContainer}
             inputStyle={styles.inputText}
           />
+
+          <TouchableOpacity 
+            style={styles.dateButton} 
+            onPress={() => setShowDatePicker(true)}
+          >
+            <MaterialIcons name="date-range" size={20} color="#555" />
+            <Text style={styles.dateButtonText}>
+              {spendingDate.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
+            </Text>
+            <MaterialIcons name="edit" size={16} color="#999" />
+          </TouchableOpacity>
+
+          {showDatePicker && (
+            <DateTimePicker
+              value={spendingDate}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={(event, selectedDate) => {
+                setShowDatePicker(Platform.OS === 'ios');
+                if (selectedDate) {
+                  setSpendingDate(selectedDate);
+                }
+              }}
+            />
+          )}
 
           <View style={styles.pickerContainer}>
             <Text style={styles.label}>Category</Text>
@@ -293,7 +323,9 @@ const SpendingScreen = () => {
             onPress={handleSubmit}
             buttonStyle={styles.submitButton}
             titleStyle={styles.submitButtonTitle}
-            disabled={loading || !amount || parseFloat(amount) <= 0 || !reason.trim()} // More robust disabling
+            disabledStyle={styles.submitButtonDisabled}
+            disabledTitleStyle={styles.submitButtonTitleDisabled}
+            disabled={loading || !amount || parseFloat(amount) <= 0 || !reason.trim()}
             icon={<MaterialIcons name="save" size={20} color="#fff" style={{ marginRight: 5 }} />}
           />
         </View>
@@ -405,6 +437,14 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: 'bold',
   },
+  submitButtonDisabled: {
+    backgroundColor: '#cbd5e1',
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  submitButtonTitleDisabled: {
+    color: '#94a3b8',
+  },
   overlay: {
     backgroundColor: 'rgba(255, 255, 255, 0.9)',
     borderRadius: 10,
@@ -481,6 +521,22 @@ const styles = StyleSheet.create({
   },
   methodText: {
     color: '#333',
+  },
+  dateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1.5,
+    borderBottomColor: '#ddd',
+    paddingVertical: 12,
+    paddingHorizontal: 5,
+    marginBottom: 20,
+  },
+  dateButtonText: {
+    flex: 1,
+    fontSize: 16,
+    color: '#333',
+    marginLeft: 10,
   },
 });
 

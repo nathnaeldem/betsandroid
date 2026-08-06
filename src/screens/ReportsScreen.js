@@ -6,6 +6,7 @@ import {
   StyleSheet, 
   ActivityIndicator, 
   Text,
+  Text as RNText,
   TouchableOpacity,
   FlatList,
   Dimensions
@@ -18,7 +19,7 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 
-const API_URL = 'https://dankula.x10.mx/auth.php';
+const API_URL = 'https://betse-central.xyz/auth.php';
 
 const analyticsApi = axios.create({ 
   baseURL: API_URL, 
@@ -42,11 +43,19 @@ const AnalyticsReportScreen = ({ navigation }) => {
     deposits: true,
     bankBalances: true
   });
+  const [expandedCategories, setExpandedCategories] = useState({});
 
   const toggleSection = (section) => {
     setExpandedSections(prev => ({
       ...prev,
       [section]: !prev[section]
+    }));
+  };
+
+  const toggleCategory = (cat) => {
+    setExpandedCategories(prev => ({
+      ...prev,
+      [cat]: !prev[cat]
     }));
   };
 
@@ -213,27 +222,93 @@ const AnalyticsReportScreen = ({ navigation }) => {
     );
   };
   
-  const renderSummaryCard = (title, value, color = '#2d3436', iconName = 'trending-up') => (
-    <View style={[styles.summaryCard, { borderColor: color }]}>
-      <View style={styles.summaryCardHeader}>
-        <View style={[styles.summaryIconContainer, { backgroundColor: color + '15' }]}>
-          <Icon name={iconName} size={20} color={color} />
-        </View>
-        <Text style={styles.summaryTitle}>{title}</Text>
-      </View>
-      <Text style={[styles.summaryValue, { color }]}>{formatCurrency(value)}</Text>
-    </View>
-  );
+  const renderCategorySection = () => {
+    const cats = reportData?.category_products;
+    if (!cats || Object.keys(cats).length === 0) return null;
+
+    const catColors = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'];
+
+    return (
+      <Card containerStyle={styles.chartCard}>
+        <Card.Title>Sales by Category</Card.Title>
+        {Object.entries(cats)
+          .sort((a, b) => b[1].total_profit - a[1].total_profit)
+          .map(([cat, data], idx) => {
+            const isExpanded = expandedCategories[cat] || false;
+            const color = catColors[idx % catColors.length];
+            const products = Object.entries(data.products)
+              .sort((a, b) => b[1].profit - a[1].profit);
+
+            return (
+              <View key={cat} style={styles.categoryContainer}>
+                <TouchableOpacity
+                  style={[styles.categoryCard, { borderTopColor: color }]}
+                  onPress={() => toggleCategory(cat)}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.categoryHeader}>
+                    <View style={styles.categoryTitleRow}>
+                      <View style={[styles.categoryDot, { backgroundColor: color }]} />
+                      <Text style={styles.categoryName}>{cat}</Text>
+                    </View>
+                    <Icon
+                      name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                      type="feather"
+                      size={20}
+                      color="#94a3b8"
+                    />
+                  </View>
+                  <View style={styles.categoryStatsRow}>
+                    <View style={styles.categoryStatBlock}>
+                      <Text style={styles.categoryStatLabel}>Sales</Text>
+                      <Text style={styles.categoryStatValue}>{formatCurrency(data.total_sales)}</Text>
+                    </View>
+                    <View style={styles.categoryStatDivider} />
+                    <View style={styles.categoryStatBlock}>
+                      <Text style={styles.categoryStatLabel}>Profit</Text>
+                      <Text style={[styles.categoryStatValue, { color: data.total_profit >= 0 ? '#10b981' : '#ef4444' }]}>
+                        {formatCurrency(data.total_profit)}
+                      </Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+
+                {isExpanded && (
+                  <View style={styles.productList}>
+                    {products.map(([pname, pdata]) => (
+                      <View key={pname} style={styles.productRow}>
+                        <Text style={styles.productName}>{pname}</Text>
+                        <View style={styles.productStats}>
+                          <Text style={styles.productSales}>{formatCurrency(pdata.sales)}</Text>
+                          <Text style={[styles.productProfit, { color: pdata.profit >= 0 ? '#10b981' : '#ef4444' }]}>
+                            {formatCurrency(pdata.profit)}
+                          </Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </View>
+            );
+          })}
+      </Card>
+    );
+  };
 
   const renderBalanceDetails = (details) => {
     if (!details || details.length === 0) {
       return <Text style={styles.balanceDetailText}>No transactions in this period.</Text>;
     }
-    return details.map((detail, index) => (
+    return details.map((detail, index) => {
+      const desc = typeof detail === 'object' ? detail.description : detail;
+      const time = typeof detail === 'object' ? detail.time : null;
+      return (
         <View key={index} style={styles.balanceDetailItem}>
-            <Text style={styles.balanceDetailText}>{detail}</Text>
+            <Text style={styles.balanceDetailText}>{desc}</Text>
+            {time && <Text style={styles.balanceDetailTime}>{time}</Text>}
         </View>
-    ));
+      );
+    });
   };
 
   const calculateTotalBankBalance = () => {
@@ -256,6 +331,101 @@ const AnalyticsReportScreen = ({ navigation }) => {
         </View>
       </View>
     );
+  };
+
+  const [expandedSaleCategories, setExpandedSaleCategories] = useState({});
+
+  const toggleSaleCategory = (cat) => {
+    setExpandedSaleCategories(prev => ({
+      ...prev,
+      [cat]: !prev[cat]
+    }));
+  };
+
+  const renderSalesByCategory = () => {
+    const sales = reportData?.sales;
+    if (!sales || sales.length === 0) return <Text style={styles.emptyText}>No sales in this period.</Text>;
+
+    const grouped = {};
+    sales.forEach(item => {
+      const cat = item.category || 'Uncategorized';
+      if (!grouped[cat]) {
+        grouped[cat] = { total_sales: 0, total_profit: 0, items: [] };
+      }
+      grouped[cat].total_sales += parseFloat(item.item_total || 0);
+      grouped[cat].total_profit += parseFloat(item.item_profit || 0);
+      grouped[cat].items.push(item);
+    });
+
+    const catColors = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'];
+
+    return Object.entries(grouped)
+      .sort((a, b) => b[1].total_profit - a[1].total_profit)
+      .map(([cat, data], idx) => {
+        const isExpanded = expandedSaleCategories[cat] || false;
+        const color = catColors[idx % catColors.length];
+
+        return (
+          <View key={cat} style={styles.categoryContainer}>
+            <TouchableOpacity
+              style={[styles.categoryCard, { borderTopColor: color }]}
+              onPress={() => toggleSaleCategory(cat)}
+              activeOpacity={0.7}
+            >
+              <View style={styles.categoryHeader}>
+                <View style={styles.categoryTitleRow}>
+                  <View style={[styles.categoryDot, { backgroundColor: color }]} />
+                  <Text style={styles.categoryName}>{cat}</Text>
+                  <View style={styles.itemCountBadge}>
+                    <Text style={styles.itemCountText}>{data.items.length}</Text>
+                  </View>
+                </View>
+                <Icon
+                  name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                  type="feather"
+                  size={20}
+                  color="#94a3b8"
+                />
+              </View>
+              <View style={styles.categoryStatsRow}>
+                <View style={styles.categoryStatBlock}>
+                  <Text style={styles.categoryStatLabel}>Sales</Text>
+                  <Text style={styles.categoryStatValue}>{formatCurrency(data.total_sales)}</Text>
+                </View>
+                <View style={styles.categoryStatDivider} />
+                <View style={styles.categoryStatBlock}>
+                  <Text style={styles.categoryStatLabel}>Profit</Text>
+                  <Text style={[styles.categoryStatValue, { color: data.total_profit >= 0 ? '#10b981' : '#ef4444' }]}>
+                    {formatCurrency(data.total_profit)}
+                  </Text>
+                </View>
+              </View>
+            </TouchableOpacity>
+
+            {isExpanded && (
+              <View style={styles.productList}>
+                {data.items.map((item, i) => (
+                  <View key={`${item.transaction_id}_${i}`} style={styles.productRow}>
+                    <View style={styles.productInfo}>
+                      <Text style={styles.productName}>{item.product_name}</Text>
+                      <Text style={styles.productMeta}>
+                        {item.quantity} x {formatCurrency(item.unit_price)} · {item.payment_method}
+                        {item.bank_name ? ` (${item.bank_name})` : ''}
+                      </Text>
+                    </View>
+                    <View style={styles.productStats}>
+                      <Text style={styles.productSales}>{formatCurrency(item.item_total)}</Text>
+                      <Text style={[styles.productProfit, { color: (item.item_profit || 0) >= 0 ? '#10b981' : '#ef4444' }]}>
+                        {formatCurrency(item.item_profit || 0)}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        );
+      });
   };
 
   const renderTransactionItem = ({ item }) => (
@@ -320,18 +490,19 @@ const AnalyticsReportScreen = ({ navigation }) => {
     
       
       <View style={styles.dateContainer}>
-        <TouchableOpacity style={styles.dateButton} onPress={() => setShowStartPicker(true)}>
-          <Text style={styles.dateText}>From: {startDate.toLocaleDateString()}</Text>
-          <Icon name="calendar" type="font-awesome" size={20} color="#3498db" />
+        <TouchableOpacity style={styles.datePickerChip} onPress={() => setShowStartPicker(true)}>
+          <Icon name="calendar" type="font-awesome" size={16} color="#4f46e5" />
+          <RNText style={styles.datePickerChipText}>{startDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</RNText>
         </TouchableOpacity>
-        
-        <TouchableOpacity style={styles.dateButton} onPress={() => setShowEndPicker(true)}>
-          <Text style={styles.dateText}>To: {endDate.toLocaleDateString()}</Text>
-          <Icon name="calendar" type="font-awesome" size={20} color="#3498db" />
+        <View style={styles.dateArrow}>
+          <Icon name="arrow-right" type="feather" size={16} color="#94a3b8" />
+        </View>
+        <TouchableOpacity style={styles.datePickerChip} onPress={() => setShowEndPicker(true)}>
+          <Icon name="calendar" type="font-awesome" size={16} color="#4f46e5" />
+          <RNText style={styles.datePickerChipText}>{endDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</RNText>
         </TouchableOpacity>
-        
         <TouchableOpacity style={styles.refreshButton} onPress={fetchReport}>
-          <Icon name="refresh" size={20} color="#fff" />
+          <Icon name="refresh" size={18} color="#fff" />
         </TouchableOpacity>
       </View>
 
@@ -356,9 +527,41 @@ const AnalyticsReportScreen = ({ navigation }) => {
 
       {reportData && !loading && !error && (
         <ScrollView style={styles.reportContainer}>
-          <Text style={styles.dateRangeText}>
-            Report Period: {new Date(reportData.start_date).toLocaleDateString()} to {new Date(reportData.end_date).toLocaleDateString()}
-          </Text>
+          <RNText style={styles.dateRangeText}>
+            {new Date(reportData.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} — {new Date(reportData.end_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+          </RNText>
+
+          {/* Financial Summary - Top */}
+          <View style={styles.financialSummary}>
+            <RNText style={styles.financialTitle}>Financial Summary</RNText>
+            <View style={styles.summaryGrid}>
+              <View style={[styles.summaryCard, styles.summaryCardSales]}>
+                <RNText style={styles.summaryCardLabel}>Total Sales</RNText>
+                <RNText style={styles.summaryCardValue}>{formatCurrency(reportData.summary.total_sales)}</RNText>
+              </View>
+              <View style={[styles.summaryCard, styles.summaryCardProfit]}>
+                <RNText style={styles.summaryCardLabel}>Gross Profit</RNText>
+                <RNText style={[styles.summaryCardValue, { color: reportData.summary.total_profit >= 0 ? '#059669' : '#dc2626' }]}>{formatCurrency(reportData.summary.total_profit)}</RNText>
+              </View>
+              <View style={[styles.summaryCard, styles.summaryCardExpenses]}>
+                <RNText style={styles.summaryCardLabel}>Expenses</RNText>
+                <RNText style={[styles.summaryCardValue, { color: '#dc2626' }]}>{formatCurrency(reportData.summary.total_expenses)}</RNText>
+              </View>
+              <View style={[styles.summaryCard, styles.summaryCardNet]}>
+                <RNText style={styles.summaryCardLabel}>Net Income</RNText>
+                <RNText style={[styles.summaryCardValue, { color: reportData.summary.net_income >= 0 ? '#059669' : '#dc2626' }]}>{formatCurrency(reportData.summary.net_income)}</RNText>
+              </View>
+              <View style={[styles.summaryCard, styles.summaryCardCredit]}>
+                <RNText style={styles.summaryCardLabel}>Outstanding Credit</RNText>
+                <RNText style={[styles.summaryCardValue, { color: '#d97706' }]}>{formatCurrency(reportData.summary.total_credit)}</RNText>
+              </View>
+            </View>
+          </View>
+
+          {renderLineChart()}
+          {renderCategorySection()}
+          {renderPieChart("Expenses by Category", reportData.summary.expense_categories, ['#d63031', '#e17055', '#ff7675', '#fab1a0', '#fd79a8'])}
+
           <Card containerStyle={styles.sectionCard}>
             <TouchableOpacity 
               style={styles.sectionHeader} 
@@ -373,32 +576,13 @@ const AnalyticsReportScreen = ({ navigation }) => {
                   color="#4b5563" 
                 />
                 <Text style={styles.sectionTitle}>Sales Transactions</Text>
-                <Text style={styles.countBadge}>{reportData.sales.length} transactions</Text>
+                <View style={styles.countBadge}>
+                  <Text style={styles.countBadgeText}>{reportData.sales.length}</Text>
+                </View>
               </View>
             </TouchableOpacity>
-            {expandedSections.sales && (
-              <FlatList 
-                data={reportData.sales} 
-                renderItem={renderTransactionItem} 
-                keyExtractor={(item, index) => `${item.transaction_id}_${index}`} 
-                scrollEnabled={false} 
-              />
-            )}
+            {expandedSections.sales && renderSalesByCategory()}
           </Card>
-          <Card containerStyle={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Financial Summary</Text>
-            <View style={styles.summaryContainer}>
-              {renderSummaryCard('Total Sales', reportData.summary.total_sales)}
-              {renderSummaryCard('Profit', reportData.summary.total_profit, reportData.summary.total_profit >= 0 ? '#27ae60' : '#e74c3c')}
-              {renderSummaryCard('Total Expenses', reportData.summary.total_expenses, '#e74c3c')}
-              {renderSummaryCard('Net Income', reportData.summary.net_income, reportData.summary.net_income >= 0 ? '#27ae60' : '#e74c3c')}
-              {renderSummaryCard('Total Credit', reportData.summary.total_credit, '#f59e42')}
-            </View>
-          </Card>
-          
-          {renderLineChart()}
-          {renderPieChart("Sales by Category", reportData.summary.category_sales, ['#00b894', '#00cec9', '#55efc4', '#81ecec', '#74b9ff'])}
-          {renderPieChart("Expenses by Category", reportData.summary.expense_categories, ['#d63031', '#e17055', '#ff7675', '#fab1a0', '#fd79a8'])}
 
           <Card containerStyle={styles.sectionCard}>
             <TouchableOpacity 
@@ -424,9 +608,6 @@ const AnalyticsReportScreen = ({ navigation }) => {
                   <Text style={[styles.balanceValue, { color: reportData.summary.cash_balance >= 0 ? '#27ae60' : '#e74c3c' }]}>
                     {formatCurrency(reportData.summary.cash_balance)}
                   </Text>
-                </View>
-                <View style={styles.balanceDetailContainer}>
-                    {renderBalanceDetails(reportData.summary.cash_balance_details)}
                 </View>
                 
                 <View style={styles.bankBalancesContainer}>
@@ -549,72 +730,46 @@ const styles = StyleSheet.create({
   // Date Container Styles
   dateContainer: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    marginHorizontal: 20,
-    marginVertical: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginHorizontal: 16,
+    marginTop: 16,
+    marginBottom: 8,
     backgroundColor: '#ffffff',
     borderRadius: 16,
-    padding: 20,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#e8ecf0',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
   },
-  datePickerSection: {
-    flex: 1,
+  datePickerChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    gap: 8,
   },
-  dateLabel: {
+  datePickerChipText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#475569',
-    marginBottom: 12,
+    color: '#0f172a',
   },
-  dateButtonsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  dateButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f8fafc',
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    flex: 1,
-  },
-  dateIcon: {
-    marginRight: 8,
-  },
-  dateTextContainer: {
-    flex: 1,
-  },
-  dateText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#1e293b',
-  },
-  dateSeparator: {
-    width: 12,
-    height: 2,
-    backgroundColor: '#cbd5e1',
-    marginHorizontal: 8,
-    borderRadius: 1,
+  dateArrow: {
+    marginHorizontal: 10,
   },
   refreshButton: {
     backgroundColor: '#4f46e5',
-    borderRadius: 12,
-    padding: 12,
-    marginLeft: 16,
+    borderRadius: 10,
+    padding: 10,
+    marginLeft: 12,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#4f46e5',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
   },
   
   // Summary Section Styles
@@ -654,50 +809,66 @@ const styles = StyleSheet.create({
     color: '#3b82f6',
   },
   
-  // Metrics Grid
-  metricsGrid: {
+  // Financial Summary
+  financialSummary: {
+    marginBottom: 20,
+  },
+  financialTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginBottom: 14,
+    textAlign: 'center',
+  },
+  summaryGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    marginBottom: 24,
   },
   summaryCard: {
     width: '48%',
-    backgroundColor: '#ffffff',
     borderRadius: 16,
-    padding: 20,
-    marginBottom: 16,
+    padding: 18,
+    marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
     elevation: 2,
   },
-  summaryCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
+  summaryCardSales: {
+    backgroundColor: '#f0fdf4',
+    borderColor: '#bbf7d0',
   },
-  summaryIconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
+  summaryCardProfit: {
+    backgroundColor: '#fefce8',
+    borderColor: '#fef08a',
   },
-  summaryTitle: {
-    fontSize: 14,
-    fontWeight: '500',
+  summaryCardExpenses: {
+    backgroundColor: '#fef2f2',
+    borderColor: '#fecaca',
+  },
+  summaryCardNet: {
+    backgroundColor: '#eff6ff',
+    borderColor: '#bfdbfe',
+  },
+  summaryCardCredit: {
+    backgroundColor: '#fff7ed',
+    borderColor: '#fed7aa',
+  },
+  summaryCardLabel: {
+    fontSize: 12,
+    fontWeight: '600',
     color: '#64748b',
-    flex: 1,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 6,
   },
-  summaryValue: {
-    fontSize: 24,
+  summaryCardValue: {
+    fontSize: 20,
     fontWeight: '700',
-    lineHeight: 28,
+    color: '#0f172a',
   },
   
   // Balance Card
@@ -737,12 +908,21 @@ const styles = StyleSheet.create({
     borderLeftColor: '#e2e8f0',
   },
   balanceDetailItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     paddingVertical: 4,
   },
   balanceDetailText: {
     fontSize: 14,
     color: '#64748b',
     fontStyle: 'italic',
+    flex: 1,
+  },
+  balanceDetailTime: {
+    fontSize: 12,
+    color: '#94a3b8',
+    marginLeft: 8,
   },
   
   // Bank Balances Card
@@ -941,8 +1121,15 @@ const styles = StyleSheet.create({
     color: '#1e293b',
     marginBottom: 8,
   },
-  dateRangeText:{
-    textAlign:'center'
+  dateRangeText: {
+    textAlign: 'center',
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#94a3b8',
+    marginBottom: 8,
+  },
+  reportContainer: {
+    paddingHorizontal: 16,
   },
   depositDetail: {
     flexDirection: 'row',
@@ -1062,6 +1249,138 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   
+  // Category Section Styles
+  categoryContainer: {
+    marginBottom: 10,
+  },
+  categoryCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 16,
+    borderTopWidth: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  categoryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  categoryTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  categoryDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    marginRight: 10,
+  },
+  categoryName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  categoryStatsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  categoryStatBlock: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+    borderRadius: 8,
+    padding: 10,
+    alignItems: 'center',
+  },
+  categoryStatDivider: {
+    width: 12,
+  },
+  categoryStatLabel: {
+    fontSize: 11,
+    color: '#94a3b8',
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  categoryStatValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  productList: {
+    marginTop: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#f8fafc',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  productRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+  },
+  productName: {
+    fontSize: 14,
+    color: '#334155',
+    fontWeight: '500',
+    flex: 1,
+  },
+  productStats: {
+    flexDirection: 'row',
+    gap: 20,
+    alignItems: 'center',
+  },
+  productSales: {
+    fontSize: 13,
+    color: '#64748b',
+    fontWeight: '500',
+    minWidth: 80,
+    textAlign: 'right',
+  },
+  productProfit: {
+    fontSize: 14,
+    fontWeight: '700',
+    minWidth: 80,
+    textAlign: 'right',
+  },
+  itemCountBadge: {
+    backgroundColor: '#e2e8f0',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginLeft: 8,
+  },
+  itemCountText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  productInfo: {
+    flex: 1,
+    marginRight: 12,
+  },
+  productMeta: {
+    fontSize: 12,
+    color: '#94a3b8',
+    marginTop: 2,
+  },
+  emptyText: {
+    textAlign: 'center',
+    color: '#94a3b8',
+    fontSize: 14,
+    paddingVertical: 20,
+  },
+
   // Footer
   footerSpace: {
     height: 80,

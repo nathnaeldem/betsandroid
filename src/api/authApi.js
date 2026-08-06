@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { navigate } from '../context/NavigationContext';
 
 // Replace with your actual API base URL
-const API_URL = 'https://dankula.x10.mx/auth.php';
+const API_URL = 'https://betse-central.xyz/auth.php';
 
 // Create axios instance with base URL
 const api = axios.create({

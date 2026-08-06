@@ -16,7 +16,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MaterialIcons } from '@expo/vector-icons';
 import ModalSelector from 'react-native-modal-selector';
 
-const API_BASE_URL = 'https://dankula.x10.mx/';
+const API_BASE_URL = 'https://betse-central.xyz/';
 
 const NewTransactionsScreen = ({ navigation }) => {
   const { user } = useAuth();

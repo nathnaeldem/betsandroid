@@ -17,7 +17,7 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const API_URL = 'https://dankula.x10.mx/auth.php';
+const API_URL = 'https://betse-central.xyz/auth.php';
 const windowWidth = Dimensions.get('window').width;
 const bankOptions = ['CBE', 'Awash', 'Dashen', 'Abyssinia', 'Birhan', 'Telebirr', 'Check'];
 
@@ -529,8 +529,8 @@ const SalesScreen = () => {
                 <View style={styles.salesItem}>
                   <Text style={styles.salesItemText}>{item.product_name}</Text>
                   <Text style={styles.salesItemText}>Qty: {item.quantity}</Text>
-                  <Text style={styles.salesItemText}>Price: {item.price}</Text>
-                  <Text style={styles.salesItemText}>Total: {item.total_amount}</Text>
+                  <Text style={styles.salesItemText}>Method: {item.payment_method}{item.bank_name ? ' (' + item.bank_name + ')' : ''}</Text>
+                  <Text style={styles.salesItemText}>Paid: {item.total_amount} ብር</Text>
                   <TouchableOpacity 
                     style={styles.deleteButton}
                     onPress={() => confirmDelete(item.transaction_item_id)}
