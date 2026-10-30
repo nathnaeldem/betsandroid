@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "Betse Central",
+    "slug": "betse-centralianiasumss",
+    "owner": "tazapt",
+    "version": "1.0.6",
+    "scheme": "betsecentralianiasumss",
+    "orientation": "portrait",
+    "icon": "./logo.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "updates": {
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/5c558ed6-b01f-4211-b017-529b0613d867"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.mrx.betsecentralianiasumss"
+    },
+    "android": {
+      "package": "com.mrx.betsecentralianiasumss",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "permissions": []
+    },
+    "web": {
+      "favicon": "./logo.png"
+    },
+    "plugins": [
+      "@react-native-community/datetimepicker"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "5c558ed6-b01f-4211-b017-529b0613d867"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    }
+  }
+}
